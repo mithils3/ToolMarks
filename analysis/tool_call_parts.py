@@ -4,7 +4,8 @@
         --references bits/references --public bits/public --out what_the_test_reads
 
 ``--students`` holds ``<set of runs>-s<seed>.npz`` for seeds 1 to 5, ``--references`` and ``--public`` hold ``<model>.npz``.
-Without ``--public`` the columns of the later models and ``grep_ril_by_model.csv`` are left out. ``running_example.csv`` is
+``--students`` can also hold the students of ``data/students.csv`` on half the tokens or on another base model.
+Without ``--public`` the columns of the public models and ``grep_ril_by_model.csv`` are left out. ``running_example.csv`` is
 not written, because its values come from a sample of the searches that these inputs do not fix.
 
 ``held_calls`` is the list from ``tool_calls``, ``weights`` is {teacher: w_T} for all ten teachers and ``mean_bits`` the mean
@@ -21,12 +22,12 @@ from pathlib import Path
 
 import numpy as np
 
-from analysis.call_characters import HEADER, layout_parts, part_shares, tool_calls
-from analysis.what_the_test_reads import FAMILY, LEFT_OUT, MIN_USES, RUN_SETS
+from analysis.call_characters import FORMAT, HEADER, VALUE_CONTENT, VALUE_PUNCT, layout_parts, part_shares, tool_calls
+from analysis.public_models import LATER
+from analysis.what_the_test_reads import FAMILY, LEFT_OUT, MIN_USES, RECENT, RUN_SETS
 from toolmarks import align, identify, runs
 from toolmarks.score import teacher_scores
-from toolmarks.significance import ALPHA
-from toolmarks.stored import COMPANIES, SELECTED, TEACHERS, Test, references, students, table
+from toolmarks.stored import COMPANIES, TEACHERS, Test, references, students, table
 
 # a command-line token with the spaces in front of it
 TOKEN = re.compile(r'\s*(?:\\\\\||&&|\|\||2>/dev/null|--?[A-Za-z][\w-]*|-\d+|\\"|[\w./*-]+|[^\w\s])|\s+')
@@ -40,25 +41,36 @@ OPERATORS = ("\\\\|", "|", "&&", "||", "2>/dev/null")
 GREP_RIL_MODELS = ("GLM-5.2", "GLM-5.3", "MiMo-V2.5", "MiMo-V2.6-Flash-RL")
 
 
-def test_on_characters(models, weights, mean_bits, keep, references):
-    """{model: {company: p}} of the company test when only the characters in the boolean array ``keep`` count.
+def characters_kept(held_calls, layout, held_out):
+    """({part of a call: mask}, {held-out task: mask without that task}), both without the runs of the left-out teacher."""
+    scored = layout.mask(run_sets=[name for name, row in RUN_SETS.items() if row["teacher"] != LEFT_OUT])
+    part = layout_parts(held_calls, layout)
+    values = np.isin(part, (VALUE_PUNCT, VALUE_CONTENT))
+    masks = {
+        "all": scored,
+        "format": scored & (part == FORMAT),
+        "everything but values": scored & ~values,
+        "values": scored & values,
+    }
+    return masks, {task: scored & ~layout.mask(tasks=[task]) for task in held_out}
 
-    models: {name: bits per character}, with every model of ``references`` = {company: [names]}. keep None keeps all.
+
+def test_on(scores, name, references):
+    """The company test on one set of characters. scores: {model: {name of the set: {teacher: s_T}}}."""
+    return Test(score=lambda model: scores[model][name], refs=references)
+
+
+def test_counts(test, groups, later):
+    """The counts of the test: {column: count}.
+
+    groups: {column: [(student, teacher, company)]}; later: {column: [public models]}, counted when they are Claude-like.
     """
-    scores = {name: teacher_scores(bits, weights, mean_bits, keep) for name, bits in models.items()}
-    test = Test(score=scores.__getitem__, refs=references)
-    return {name: test.p_values(name) for name in models}
-
-
-def structure_and_argument(models, weights, mean_bits, in_string, references):
-    """The test on all characters, on everything but the text inside string values, and on that text alone."""
-    keeps = {"all": None, "structure": ~in_string, "argument": in_string}
-    return {name: test_on_characters(models, weights, mean_bits, keep, references) for name, keep in keeps.items()}
-
-
-def each_task_left_out(models, weights, mean_bits, layout, held_out, references):
-    """{task: test_on_characters without the characters of that held-out task}."""
-    return {task: test_on_characters(models, weights, mean_bits, ~layout.mask(tasks=[task]), references) for task in held_out}
+    counts = {name: test.count(members) for name, members in groups.items()}
+    return (
+        {name: right for name, (right, _) in counts.items()}
+        | {"wrong": sum(wrong for _, wrong in counts.values()), "false_positives": len(test.false_positives()[0])}
+        | {name: len(test.like(models)) for name, models in later.items()}
+    )
 
 
 def marker_label(call, match, tool):
@@ -116,12 +128,12 @@ def style_markers(held_calls, layout, weights, mean_bits, models):
     models: {group: [bits of each model]} with groups reference (the reference models), claude_students (seeds 3 to 5 of
     Opus 4.7, 4.8 and 5), gpt_students (seeds 3 to 5 of the GPT teachers) and any group of public models released after
     Opus 5, whose name starts with "later"; those report the median over models, the others the mean. share is the share
-    of w_T on the characters of the marker, averaged over the selected Anthropic teachers.
+    of w_T on the characters of the marker, averaged over Opus 4.7, 4.8 and 5.
     """
     uses, n_calls = marker_uses(held_calls, layout)
     scored = [run_set for run_set, row in RUN_SETS.items() if row["teacher"] != LEFT_OUT]
     counted = layout.mask(run_sets=scored) & np.isfinite(mean_bits)
-    teachers = [weights[t] for t in SELECTED["Anthropic"]]
+    teachers = [weights[t] for t in RECENT]
     rows = []
     for label, spans in uses["claude"].items():
         if len(spans) < MIN_USES:
@@ -181,6 +193,15 @@ def write(path, rows):
         writer.writerows(rows)
 
 
+def score_all(folders, weights, mean_bits, masks):
+    """{model: {name of the mask: {teacher: s_T}}} for {model: folder}, reading one file at a time."""
+    scores = {}
+    for model, folder in folders.items():
+        for bits in read_bits(folder, [model]).values():
+            scores[model] = {name: teacher_scores(bits, weights, mean_bits, keep) for name, keep in masks.items()}
+    return scores
+
+
 def read_bits(folder, names):
     """{name: bits per character} for the names that have a file <name>.npz in the folder."""
     paths = {name: Path(folder) / f"{name}.npz" for name in names}
@@ -211,47 +232,38 @@ def main():
     held_calls = list(tool_calls(loaded, split))
     weights, mean_bits = identify.weights(args.students)
 
-    shares = part_shares(layout_parts(held_calls, layout)[0], weights)
+    shares = part_shares(layout_parts(held_calls, layout), weights)
     order = ["characters", *(t for t in TEACHERS if t in shares)]
     write(args.out / "weight_shares.csv", [{"teacher": t, **{p: f"{v:.12g}" for p, v in shares[t].items()}} for t in order])
 
-    # the company tests of the seed-2 students, against the first reference sets, without the runs of the left-out teacher
-    keep = layout.mask(run_sets=[name for name, row in RUN_SETS.items() if row["teacher"] != LEFT_OUT])
-    first = {c: references(c, first=True) for c in COMPANIES}
-    own = read_bits(args.students, [f"{run_set}-s2" for run_set in RUN_SETS])
-    models = {name.removesuffix("-s2"): bits for name, bits in own.items()}
-    models |= read_bits(args.references, sorted({m for names in first.values() for m in names}))
-    models = {name: np.where(keep, bits, np.nan) for name, bits in models.items()}
-    refs = {c: [m for m in names if m in models] for c, names in first.items()}
-    in_string = layout_parts(held_calls, layout)[1]
-    tested = [run_set for run_set in RUN_SETS if run_set in models]
-    results = structure_and_argument(models, weights, mean_bits, in_string, refs)
-    rows = [
-        {"variant": variant, "run_set": s, **{f"p_{c.lower()}": f"{p[s][c]:.6g}" for c in COMPANIES}}
-        for variant, p in results.items()
-        for s in tested
-    ]
-    write(args.out / "structure_and_argument.csv", rows)
-    rows = []
-    for task, p in each_task_left_out(models, weights, mean_bits, layout, sorted(split["held_out"]), refs).items():
-        for s in tested:
-            company = RUN_SETS[s]["company"]
-            other = next(c for c in COMPANIES if c != company)
-            rows.append(
-                {
-                    "task": task,
-                    "run_set": s,
-                    "p_own_company": f"{p[s][company]:.6g}",
-                    "p_other_below_cutoff": p[s][other] <= ALPHA,
-                }
-            )
-    write(args.out / "task_left_out.csv", rows)
+    # the company test on parts of a call and without one task
+    parts, tasks = characters_kept(held_calls, layout, sorted(split["held_out"]))
+    refs = {c: references(c) for c in COMPANIES}
+    folders = {m: args.references for names in refs.values() for m in names}
+    folders |= {row["model"]: args.students for row in table("students.csv")}
+    if args.public:
+        folders |= {m: args.public for models in LATER.values() for m in models if m not in folders}
+    scores = score_all(folders, weights, mean_bits, parts | tasks)
+    refs = {c: [m for m in names if m in scores] for c, names in refs.items()}
+    known = {}
+    for row in table("students.csv"):
+        if row["model"] in scores:
+            known.setdefault(row["group"], []).append((row["model"], row["teacher"], TEACHERS[row["teacher"]]["company"]))
+    calibration, held_out = known.pop("calibration", []), known.get("held-out", [])
+    new = [student for members in known.values() for student in members]
+    columns = zip(("china_based", "other_unstarred", "other_starred"), LATER.values())
+    later = {name: [m for m in models if m in scores] for name, models in columns} if args.public else {}
+    rows = [{"part": p} | test_counts(test_on(scores, p, refs), {"held_out": held_out}, later) for p in parts]
+    write(args.out / "parts_of_a_call.csv", [{("held_out_wrong" if k == "wrong" else k): v for k, v in r.items()} for r in rows])
+    groups = {"calibration": calibration, "new_students": new}
+    rows = [{"task": t} | test_counts(test_on(scores, t, refs), groups, later) for t in tasks]
+    write(args.out / "task_left_out.csv", [{("wrong_company" if k == "wrong" else k): v for k, v in r.items()} for r in rows])
 
     counts = shell_counts(held_calls)
     columns = ("shell", "lower_r", "capital_r", "ril", "semicolon", "and")
     write(args.out / "shell_calls.csv", [{"teacher": t, **{k: counts[t][k] for k in columns}} for t in TEACHERS if t in counts])
 
-    held_out_students = [(model, company) for model, teacher, company in students(3, 4, 5) if teacher in SELECTED[company]]
+    held_out_students = [(m, c) for m, teacher, c in students(3, 4, 5) if c == "OpenAI" or teacher in RECENT]
     groups = {"reference": read_bits(args.references, references("Anthropic"))}
     for company, family in FAMILY.items():
         groups[f"{family}_students"] = read_bits(args.students, [m for m, c in held_out_students if c == company])

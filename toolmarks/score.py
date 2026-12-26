@@ -1,8 +1,11 @@
-"""The score of a model for each teacher: character weights w_T, saved bits Delta_T(M) and the centred score s_T(M).
+"""The score of a model for each teacher: character weights w_T, the weighted loss L_T(M), the baseline B_T, the log ratio
+r_T(M) = ln(B_T / L_T(M)) and the centred score s_T(M).
 
 Every function works on bits per character: one float array per model over the characters of the held-out tool
 calls, with NaN where the model has no value (``toolmarks.align`` makes these arrays).
 """
+
+import math
 
 import numpy as np
 
@@ -30,9 +33,9 @@ def character_weights(teacher_bits):
     return weights, total / k
 
 
-def teacher_scores(bits, weights, mean_bits, keep=None):
-    """s_T(M) for each teacher T: the bits per character that M saves on the characters weighted by w_T, against the
-    mean of all students, minus the average of that saving over all teachers.
+def losses(bits, weights, mean_bits, keep=None):
+    """({teacher: L_T(M)}, {teacher: B_T}): the weighted mean bits per character of the model, and of the students that set
+    the weights, on the same characters. The mean over students of L_T equals the weighted mean of ``mean_bits``.
 
     Characters without a value for the model or for any weight student are left out, and so are those outside the
     boolean mask ``keep``.
@@ -41,16 +44,24 @@ def teacher_scores(bits, weights, mean_bits, keep=None):
     mask = np.isfinite(bits) & np.isfinite(mean_bits)
     if keep is not None:
         mask &= keep
-    saved = mean_bits[mask] - bits[mask]
-    delta = {t: float(w[mask] @ saved / w[mask].sum()) for t, w in weights.items()}
-    centre = sum(delta.values()) / len(delta)
-    return {t: d - centre for t, d in delta.items()}
+
+    def weighted_mean(x):
+        return {t: float(w[mask] @ x[mask] / w[mask].sum()) for t, w in weights.items()}
+
+    return weighted_mean(bits), weighted_mean(mean_bits)
 
 
-def weighted_bits(bits, weights, mean_bits, keep=None):
-    """L_T(M), the weighted bits per character behind the log score."""
-    bits = np.asarray(bits, dtype=np.float64)
-    mask = np.isfinite(bits) & np.isfinite(mean_bits)
-    if keep is not None:
-        mask &= keep
-    return {t: float(w[mask] @ bits[mask] / w[mask].sum()) for t, w in weights.items()}
+def log_ratios(loss, baseline):
+    """r_T(M) = ln(B_T / L_T(M)) for each teacher."""
+    return {t: math.log(baseline[t] / loss[t]) for t in loss}
+
+
+def centred(values):
+    """Each value minus the mean over all teachers."""
+    mean = sum(values.values()) / len(values)
+    return {t: x - mean for t, x in values.items()}
+
+
+def teacher_scores(bits, weights, mean_bits, keep=None):
+    """s_T(M) for each teacher T: r_T(M) minus its mean over all teachers."""
+    return centred(log_ratios(*losses(bits, weights, mean_bits, keep)))

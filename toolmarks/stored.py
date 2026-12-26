@@ -1,13 +1,15 @@
-"""The stored scores behind the paper (``data/``) and the test of the paper on them.
+"""The stored losses behind the paper (``data/``) and the test of the paper on them.
 
-``data/scores/weighted_scores.csv`` holds s_T(M) for every Qwen3.5-9B student and reference model:
+``data/scores/losses.csv`` holds L_T(M) for every student, reference model and public model, and names the row of
+``data/scores/baselines.csv`` with B_T on the characters that the model was read on. ``reads`` is one of
 
-- ``final``: the scores of the main counts, for the 19 and 17 reference models.
-- ``first``: the scores that selected the teachers, for the first 9 and 7 reference models. The prompts of most
-  reference models still held the sentences that the agent wrote beside its calls.
+- ``final``: the main counts, on the held-out runs without those of Claude Fable 5 (the kept runs).
+- ``no-shell``: the same without shell calls.
+- ``first``: the first reads, for the first 9 and 7 reference models. The prompts of most reference models still held the
+  sentences that the agent wrote beside its calls.
 - ``first-corrected``: the same runs, read again without those sentences.
 
-``weight_seed`` is the training seed of the students that set the character weights (1 in the paper).
+The students of training seed 1 set the character weights.
 """
 
 import csv
@@ -16,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-from toolmarks import significance
+from toolmarks import score, significance
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 COMPANIES = ("Anthropic", "OpenAI")
@@ -29,22 +31,30 @@ def table(name):
 
 
 @functools.cache
-def _scores(name):
+def _losses():
+    baselines = {row.pop("baseline"): {t: float(x) for t, x in row.items()} for row in table("scores/baselines.csv")}
     out = {}
-    for row in table(name):
-        key = (row.pop("reads"), int(row.pop("weight_seed", 1)), row.pop("model"))
-        out[key] = {teacher: float(value) for teacher, value in row.items()}
+    for row in table("scores/losses.csv"):
+        key, baseline = (row.pop("reads"), row.pop("model")), baselines[row.pop("baseline")]
+        out[key] = {t: float(x) for t, x in row.items()}, baseline
     return out
 
 
-def scores(model, reads="final", weight_seed=1):
-    """{teacher: s_T(M)} for a student or a reference model."""
-    return _scores("scores/weighted_scores.csv")[reads, weight_seed, model]
+def losses(model, reads="final"):
+    """({teacher: L_T(M)}, {teacher: B_T}) of a stored model."""
+    return _losses()[reads, model]
 
 
-def weighted_bits(model, reads="final"):
-    """{teacher: L_T(M)}, the weighted bits per character behind the log score."""
-    return _scores("scores/weighted_bits.csv")[reads, 1, model]
+@functools.cache
+def log_ratios(model, reads="final"):
+    """{teacher: r_T(M)} of a stored model."""
+    return score.log_ratios(*losses(model, reads))
+
+
+@functools.cache
+def scores(model, reads="final"):
+    """{teacher: s_T(M)} of a stored model."""
+    return score.centred(log_ratios(model, reads))
 
 
 def character_weights():
@@ -57,7 +67,6 @@ def character_weights():
 
 TEACHERS = {row["teacher"]: row for row in table("teachers.csv")}
 SELECTED = {c: [t for t, row in TEACHERS.items() if row["company"] == c and row["selected"] == "yes"] for c in COMPANIES}
-ALL_TEACHERS = {c: [t for t, row in TEACHERS.items() if row["company"] == c] for c in COMPANIES}
 
 
 def references(company, first=False):
@@ -76,36 +85,65 @@ HELD_OUT = students(3, 4, 5)
 
 
 class Test:
-    """The company test with one set of choices. The defaults are the choices of the paper."""
+    """The company test with one set of choices. The defaults are the choices of the paper.
+
+    ``score`` maps a model to {teacher: score}. ``cutoff`` = {company: t} replaces the cutoff ``alpha`` on p.
+    """
 
     __test__ = False  # not a pytest class
 
-    def __init__(self, reads="final", weight_seed=1, teachers=None, refs=None, alpha=significance.ALPHA, df=None, score=None):
+    def __init__(
+        self,
+        reads="final",
+        teachers=None,
+        refs=None,
+        alpha=significance.ALPHA,
+        df=None,
+        score=None,
+        standardize=True,
+        cutoff=None,
+    ):
         self.teachers = teachers or SELECTED
-        self.refs = refs or {c: references(c, first=reads != "final") for c in COMPANIES}
-        self.alpha, self.df = alpha, df
-        self.score = score or (lambda model: scores(model, reads, weight_seed))
+        self.refs = refs or {c: references(c, first=reads.startswith("first")) for c in COMPANIES}
+        self.alpha, self.df, self.standardize, self.cutoff = alpha, df, standardize, cutoff
+        self.score = score or (lambda model: scores(model, reads))
 
-    def statistic(self, model, company):
-        return significance.company_statistic(self.score(model), self.teachers[company])
+        self._nulls = {}
+
+    def null(self, company, without=None):
+        """The reference models of a company, without one of them if it is the model under test."""
+        without = without if without in self.refs[company] else None
+        if (company, without) not in self._nulls:
+            models = [self.score(r) for r in self.refs[company] if r != without]
+            self._nulls[company, without] = significance.CompanyNull(models, self.teachers[company], self.standardize)
+        return self._nulls[company, without]
 
     def company(self, model, company):
-        """(t, p) of a model for a company. A reference model is left out of its own null."""
-        null = [self.statistic(r, company) for r in self.refs[company] if r != model]
-        return significance.predictive_t(self.statistic(model, company), null, self.df)
+        """(v_c, t, p) of a model for a company. A reference model is left out of its own null and of the standardization."""
+        return self.null(company, model).test(self.score(model), self.df)
+
+    def p_value(self, model, company):
+        return self.company(model, company)[2]
 
     def p_values(self, model):
-        return {c: self.company(model, c)[1] for c in COMPANIES}
+        return {c: self.p_value(model, c) for c in COMPANIES}
 
-    def verdict(self, model):
-        return significance.identify(self.p_values(model), self.alpha)
+    def passes(self, model, company):
+        """Whether a model is past the cutoff for a company."""
+        _, t, p = self.company(model, company)
+        return t >= self.cutoff[company] if self.cutoff else p <= self.alpha
 
     def count(self, students):
-        """(right, wrong) over students with a known teacher."""
-        verdicts = [(self.verdict(model), company) for model, _, company in students]
-        return sum(v == c for v, c in verdicts), sum(v not in (None, c) for v, c in verdicts)
+        """(right, wrong) over students with a known teacher: past the cutoff for its own and for the other company."""
+        right = sum(self.passes(model, company) for model, _, company in students)
+        wrong = sum(self.passes(model, c) for model, _, company in students for c in COMPANIES if c != company)
+        return right, wrong
+
+    def like(self, models, company="Anthropic"):
+        """The models of a list that are past the cutoff for a company."""
+        return [m for m in models if self.passes(m, company)]
 
     def false_positives(self):
-        """[(model, company, p)] of the reference models that the test identifies when they are left out."""
-        tests = [(r, c, self.company(r, c)[1]) for c in COMPANIES for r in self.refs[c]]
-        return [t for t in tests if t[2] <= self.alpha], len(tests)
+        """[(model, company, p)] of the reference models that the test identifies when they are left out, and all tests."""
+        tests = [(r, c) for c in COMPANIES for r in self.refs[c]]
+        return [(r, c, self.p_value(r, c)) for r, c in tests if self.passes(r, c)], len(tests)

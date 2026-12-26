@@ -26,13 +26,12 @@ SEARCH = render("KB_search_bm25", {"query": "card fee", "k": 8})
 
 
 def test_parts_of_a_call():
-    part, in_string = chars.character_parts(SEARCH)
+    part = chars.character_parts(SEARCH)
     by_part = {p: "".join(c for c, k in zip(SEARCH, part) if k == i) for i, p in enumerate(chars.PARTS)}
     assert by_part["tool_name"] == "KB_search_bm25"
     assert by_part["quote"] == '""'
     assert by_part["value_punct"] == " "
     assert by_part["value_content"] == "cardfee8"
-    assert "".join(c for c, inside in zip(SEARCH, in_string) if inside) == "card fee"
 
 
 def test_tool_calls_and_layout_parts():
@@ -41,32 +40,39 @@ def test_tool_calls_and_layout_parts():
     split = {"held_out": ["a"]}
     calls = list(chars.tool_calls(runs, split))
     assert calls == [(run_set, "a", 0, GREP), (run_set, "a", 1, SEARCH)]
-    part, in_string = chars.layout_parts(calls, Layout(runs, split))
-    assert part.size == len(GREP) + len(SEARCH) and in_string.sum() > 0
+    part = chars.layout_parts(calls, Layout(runs, split))
+    assert part.size == len(GREP) + len(SEARCH)
     shares = chars.part_shares(part, {"T": (part == chars.VALUE_CONTENT).astype(float)})
     assert shares["T"]["value_content"] == 1.0
     assert abs(sum(shares["characters"].values()) - 1) < 1e-12
 
 
 def test_company_test_on_a_part_of_the_characters():
+    """A student that learned only the habits in the values is found on the values and not on the rest."""
+    runs = {s: [run(s, task, [SEARCH] * 5) for task in ("a", "b")] for s in ("claude-opus-5", "claude-fable-5")}
+    split = {"held_out": ["a", "b"]}
+    layout, calls = Layout(runs, split), list(chars.tool_calls(runs, split))
+    masks, tasks = parts.characters_kept(calls, layout, ["a", "b"])
+    assert not masks["all"][layout.mask(run_sets=["claude-fable-5"])].any()
+    assert (masks["values"] ^ masks["everything but values"]).sum() == masks["all"].sum() == 10 * len(SEARCH)
+    assert (tasks["a"] == masks["all"] & layout.mask(tasks=["b"])).all()
+
     rng = np.random.default_rng(0)
-    teachers = [t for names in parts.SELECTED.values() for t in names]
-    weights = {t: rng.random(400) for t in teachers}
-    mean_bits = np.full(400, 3.0)
-    models = {f"ref{i}": mean_bits + rng.normal(0, 0.05, 400) for i in range(6)}
-    student = mean_bits.copy()
-    for t in parts.SELECTED["Anthropic"]:
-        student[:200] -= weights[t][:200]
-    models["student"] = student
-    references = {c: [f"ref{i}" for i in range(6)] for c in parts.COMPANIES}
-    half = np.arange(400) < 200
-    p = parts.structure_and_argument(models, weights, mean_bits, half, references)
-    assert p["argument"]["student"]["Anthropic"] < 0.0125
-    assert p["structure"]["student"]["Anthropic"] > p["argument"]["student"]["Anthropic"]
-    runs = {"claude-opus-5": [run("claude-opus-5", task, ["x" * 200]) for task in ("a", "b")]}
-    layout = Layout(runs, {"held_out": ["a", "b"]})
-    left = parts.each_task_left_out(models, weights, mean_bits, layout, ["a", "b"], references)
-    assert left["b"]["student"] == p["argument"]["student"]
+    weights = {t: rng.random(layout.size) for t in parts.TEACHERS}
+    mean_bits = np.full(layout.size, 3.0)
+    student = mean_bits + rng.normal(0, 0.01, layout.size)
+    for t in stored.SELECTED["Anthropic"]:
+        student -= 0.4 * weights[t] * masks["values"]
+    bits = {f"ref{i}": mean_bits + rng.normal(0, 0.05, layout.size) for i in range(6)} | {"student": student}
+    scores = {
+        m: {name: parts.teacher_scores(b, weights, mean_bits, keep) for name, keep in masks.items()} for m, b in bits.items()
+    }
+    refs = {c: [f"ref{i}" for i in range(6)] for c in parts.COMPANIES}
+    groups, later = {"held_out": [("student", "Opus 5", "Anthropic")]}, {"china_based": ["student", "ref0"]}
+    counts = {name: parts.test_counts(parts.test_on(scores, name, refs), groups, later) for name in masks}
+    assert counts["values"]["held_out"] == 1 and counts["values"]["wrong"] == 0
+    assert counts["values"]["china_based"] == 1
+    assert counts["everything but values"]["held_out"] == 0
 
 
 def test_style_markers():
@@ -75,7 +81,7 @@ def test_style_markers():
     runs["claude-fable-5"] = [run("claude-fable-5", "a", [GREP])]
     split = {"held_out": ["a"]}
     calls, layout = list(chars.tool_calls(runs, split)), Layout(runs, split)
-    weights = {t: np.ones(layout.size) for t in parts.SELECTED["Anthropic"]}
+    weights = {t: np.ones(layout.size) for t in parts.RECENT}
     bits = {g: [np.full(layout.size, v)] for g, v in (("claude_students", 1.0), ("gpt_students", 3.0), ("later_other", 2.0))}
     rows, counts = parts.style_markers(calls, layout, weights, np.zeros(layout.size), bits)
     ril = next(r for r in rows if r["label"] == "grep -ril")

@@ -13,22 +13,9 @@ from datetime import date
 import numpy as np
 from scipy import stats
 
-from analysis.trend import (
-    CLAUDE_DATES,
-    NAMED,
-    REPORTED,
-    column,
-    company_index,
-    group_fit,
-    pooled_fit,
-    public_models,
-    random_chinese_labels,
-    reaching,
-    reads,
-    reported_sets,
-    years,
-)
-from toolmarks.stored import table
+from analysis.public_models import TEST, eligible
+from analysis.trend import CLAUDE_DATES, NAMED, REPORTED, column, contrast_fits, pooled_fit, public_models, reads
+from toolmarks.stored import scores, table
 
 PERIODS = ["before Opus 4.5", "Opus 4.5", "Opus 4.6", "Opus 4.7", "Opus 4.8", "Fable 5", "Opus 5"]  # newest teacher, by K
 SPLIT = "2026-02-23"  # the day of Anthropic's first post on distillation
@@ -97,26 +84,15 @@ def median_rise(slopes, group):
     return tuple((median(side), len(side)) for side in sides)
 
 
-def date_permutation(rows):
-    """Two-sided p of the gap on release date when the reported label goes to every set of as many companies."""
-    first = [r for r in rows if r["first_set"]]
-    groups, real = reported_sets(first)
-    _, company = company_index(first)
-    x, y = years(first), column(first, "closeness")
-    gap = abs(group_fit(x, y, company, real)["d"][0])
-    reach, n = reaching(np.abs(group_fit(x, y, company, groups)["d"]), gap)
-    return reach / n
-
-
 def closest(public):
-    """The 20 public models closest to Claude (smallest p-value in the test for Anthropic)."""
-    ranked = sorted(public, key=lambda r: r["p"])
-    chinese = [r for r in public if r["chinese"]]
-    top = sum(r["chinese"] for r in ranked[:20])
+    """The 20 public models closest to Claude."""
+    ranked = sorted(public, key=lambda r: -r["closeness"])
+    china = [r for r in public if r["china_based"]]
+    top = sum(r["china_based"] for r in ranked[:20])
     return {
         "top": (top, 20 - top),
-        "chinese_not_claude_like": (sum(not r["claude_like"] for r in chinese), len(chinese)),
-        "next": ranked[20],
+        "not_claude_like": (sum(not r["claude_like"] for r in china), len(china)),
+        "others": [(i, r["model"]) for i, r in enumerate(ranked[:20], 1) if not r["china_based"]],
     }
 
 
@@ -128,16 +104,18 @@ def by_period(rows):
     return out
 
 
-def by_teacher():
-    """From the stored closest teacher of each model of a named company: models with a teacher released before them
-    that they are closest to, and models that are closest only to a later teacher."""
-    rows = table("trend/closest_teacher.csv")
-    before = [r for r in rows if r["before"]]
-    return {
-        "before": {t: sum(r["before"] == t for r in before) for t in sorted({r["before"] for r in before})},
-        "companies": len({r["company"] for r in before}),
-        "only_later": sum(not r["before"] for r in rows),
-    }
+def closest_teacher(model, released):
+    """The Claude teacher with the highest z_T among those released at least 30 days before the model."""
+    z = TEST.null("Anthropic", model).z_scores(scores(model))
+    return max(eligible(released, "Anthropic"), key=z.get)
+
+
+def by_teacher(rows):
+    """{teacher: models closest to it} for the 19 models of ``data/trend/closest_teacher.csv``, and their companies."""
+    released = {r["model"]: r["released"] for r in rows}
+    chosen = table("trend/closest_teacher.csv")
+    names = [closest_teacher(r["model"], released[r["model"]]) for r in chosen]
+    return {t: names.count(t) for t in sorted(set(names), key=names.count, reverse=True)}, sorted({r["company"] for r in chosen})
 
 
 def before_and_after(rows):
@@ -188,15 +166,6 @@ def four_choices(rows):
     return out
 
 
-def bits_fits(rows):
-    """The gap in bits per release toward Claude, toward GPT, and their difference, on the first set of models."""
-    first = [dict(r, claude=float(r["claude_bits"]), gpt=float(r["openai_bits"])) for r in rows if r["first_set"]]
-    for r in first:
-        r["difference"] = r["claude"] - r["gpt"]
-    companies = [len({r["company"] for r in first if (r["company"] in REPORTED) == side}) for side in (True, False)]
-    return {y: pooled_fit(first, REPORTED, y=y) for y in ("claude", "gpt", "difference")}, companies
-
-
 def plus(values, digits=2):
     return ", ".join(f"{v:+.{digits}f}" for v in values)
 
@@ -209,16 +178,16 @@ def medians_of_bands(out):
     return f"named {plus([a[0] for a, _ in out.values()], 1)}; others {plus([b[0] for _, b in out.values()], 1)}"
 
 
-def print_closeness(rows, public):
-    """The closeness comparisons. ``rows`` leave out starred models and StepFun."""
-    print("Closeness to Claude, in standard deviations of the first 9 reference models")
+def print_closeness(rows, public, every):
+    """The closeness comparisons. ``rows`` leave out starred models and StepFun; ``every`` is all models."""
+    print("Closeness to Claude, in standard deviations of the 19 reference models")
     c = closest(public)
     top, rest = c["top"]
-    not_like, chinese = c["chinese_not_claude_like"]
-    kind = "Chinese" if c["next"]["chinese"] else "not Chinese"
+    not_like, china = c["not_claude_like"]
+    others = ", ".join(f"number {i} is {m}" for i, m in c["others"])
     print(
-        f" 1 20 models closest to Claude: Chinese {top} of 20, other {rest} of 20; {not_like} of {chinese} Chinese models"
-        f" are not Claude-like; the 21st closest is {c['next']['model']} ({kind})"
+        f" 1 20 models closest to Claude: China-based {top}, other {rest} ({others}); {not_like} of {china} China-based models"
+        " are not Claude-like"
     )
     p = by_period(rows)
     named, other = ([side[i][0] for side in p.values()] for i in (0, 1))
@@ -241,12 +210,10 @@ def print_closeness(rows, public):
         f" {len(rows) - len(lagged)} of {len(rows)} before Opus 4.5; {s['over 90 days'][0][1]} named over 90 days;"
         f" {labs(lagged)}"
     )
-    t = by_teacher()
-    total = sum(t["before"].values())
-    counts = ", ".join(f"{teacher} for {n}" for teacher, n in t["before"].items())
+    counts, companies = by_teacher(every)
     print(
-        f" 5 closest teacher released before the model (stored closest teacher): {counts} of {total} models,"
-        f" {t['companies']} named companies; {t['only_later']} more are closest only to a later teacher"
+        f" 5 closest teacher released at least 30 days before the model: {', '.join(f'{t} for {n}' for t, n in counts.items())}"
+        f" of {sum(counts.values())} models, {len(set(companies) & NAMED)} named companies and StepFun"
     )
 
 
@@ -261,38 +228,28 @@ def rise_line(number, name, slopes, gap=""):
     )
 
 
-def print_rises(rows, every):
-    """The rise per company. ``rows`` leave out starred models and StepFun; ``every`` is all models."""
+def print_rises(rows):
+    """The rise per company. ``rows`` leave out starred models and StepFun."""
     print("Rise in closeness per Claude release, median company")
     rise_line(6, "all models", rises(rows), f"; gap {gap_text(pooled_fit(rows, NAMED))}")
     rise_line(7, "top model of each period", rises(rows, top=True))
     slopes = rises(rows, x=months(rows))
     rise_line(8, "per calendar month", slopes)
-    above = sum(v < slopes["LGAI-EXAONE"] for c, v in slopes.items() if c in NAMED)
-    print(
-        f"   LG {slopes['LGAI-EXAONE']:+.2f} rises more than {above} named companies; fit on release dates, permutation"
-        f" p {date_permutation(every):.2f}"
-    )
+    others = {c: v for c, v in slopes.items() if c not in NAMED}
+    best = max(others, key=others.get)
+    print(f"   {best} {others[best]:+.2f} rises more than {sum(slopes[c] < others[best] for c in NAMED)} named companies")
 
 
-def group_line(number, name, rows, group, note=""):
+def group_line(number, name, rows, group):
     (a, na), (b, nb) = median_rise(rises(rows), group)
     f = pooled_fit(rows, group)
-    print(f"{number:2} {name}: {a:+.2f}, others {b:+.2f} ({na} and {nb} companies); gap {gap_text(f)}, df {f['df']:.1f}{note}")
+    print(f"{number:2} {name}: {a:+.2f}, others {b:+.2f} ({na} and {nb} companies); gap {gap_text(f)}, df {f['df']:.1f}")
 
 
-def print_groups(plain, every):
-    """The groups of companies. ``plain`` leaves out starred models; ``every`` is all models."""
+def print_groups(plain):
+    """The groups of companies. ``plain`` leaves out starred models."""
     country = {r["company"]: r["country"] for r in table("trend/companies.csv")}
-    chinese = {c for c, name in country.items() if name == "China"}
-    reach, n = random_chinese_labels(every, chinese)
-    group_line(
-        9,
-        "Chinese companies",
-        plain,
-        chinese,
-        f"; with all {len(every)} models {(1 + reach) / (1 + n):.0%} of {n:,} random groups reach the gap",
-    )
+    group_line(9, "China-based companies", plain, {c for c, name in country.items() if name == "China"})
     group_line(10, "companies of any public report", plain, REPORTED)
     big = big_companies(plain)
     group_line(11, "reported, among companies with a model over 100B", [r for r in plain if r["company"] in big], REPORTED)
@@ -312,16 +269,17 @@ def print_groups(plain, every):
 
 
 def print_pooled(every):
-    """The pooled gap under other choices of models, and in bits against GPT."""
+    """The pooled gap under other choices of models, and the rise toward Claude against that toward GPT."""
     print("Pooled gap in the rise per Claude release, all models")
     for name, f, n, others in four_choices(every):
         low, high = f["interval"]
         print(f"14 {name}: {gap_text(f)}, 95% interval [{low:+.2f}, {high:+.2f}]; {n} models, {others} other companies")
-    fits, companies = bits_fits(every)
+    first = {r["company"] for r in every if r["first_set"]}
+    n, fits = next(iter(contrast_fits(every).items()))
     print(
-        "15 in bits, first set of models: "
+        f"15 in r_T, {n} models: "
         + ", ".join(f"{k} {f['d']:+.3f} ({f['p']:#.2g})" for k, f in fits.items())
-        + f"; {companies[0]} reported and {companies[1]} other companies"
+        + f"; {len(first & REPORTED)} reported and {len(first - REPORTED)} other companies"
     )
 
 
@@ -330,9 +288,9 @@ def main():
     plain = [r for r in every if not r["starred"]]
     rows = [r for r in plain if r["company"] != "StepFun"]
     print("Other versions of the trend comparison")
-    print_closeness(rows, public_models())
-    print_rises(rows, every)
-    print_groups(plain, every)
+    print_closeness(rows, public_models(), every)
+    print_rises(rows)
+    print_groups(plain)
     print_pooled(every)
 
 

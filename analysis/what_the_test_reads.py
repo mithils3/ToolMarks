@@ -4,21 +4,20 @@ habits of Claude models that students of Claude predict in few bits.
     python -m analysis.what_the_test_reads
 
 The bits of every character are too large for the repository. Every value that the command prints therefore comes from
-small stored results in ``data/what_the_test_reads/``; ``analysis.tool_call_parts`` makes them from a finished run of the
-pipeline. The stored running example took its searches from a sample of two Opus 4.7 runs (the first 5,000 characters of
+small stored results in ``data/what_the_test_reads/``; ``analysis.tool_call_parts`` makes such files from a finished run of
+the pipeline. The stored running example took its searches from a sample of two Opus 4.7 runs (the first 5,000 characters of
 calls of each), so the same rule over all held-out runs can pick another call.
 """
 
 import json
 import statistics
-from collections import Counter
 
-from toolmarks.significance import ALPHA, identify
-from toolmarks.stored import COMPANIES, DATA, SELECTED, TEACHERS, table
+from toolmarks.stored import COMPANIES, DATA, TEACHERS, table
 
 FAMILY = {"Anthropic": "claude", "OpenAI": "gpt"}
 RUN_SETS = {row["run_set"]: row for row in table("teachers.csv")}
 LEFT_OUT = "Fable 5"  # its held-out runs are not scored
+RECENT = ("Opus 4.7", "Opus 4.8", "Opus 5")  # the teachers of the style markers
 MIN_USES, MIN_BITS = 20, 1.0
 STORED = DATA / "what_the_test_reads"
 
@@ -62,48 +61,20 @@ def print_weights():
     print(f"  tool name and argument values without their quotes: {min(named):.0%} to {max(named):.0%} of weight")
 
 
-def selected_students():
-    """{run set: company} of the run sets of the selected teachers."""
-    return {run_set: row["company"] for run_set, row in RUN_SETS.items() if row["selected"] == "yes"}
-
-
-def print_structure():
-    print("Selected teachers' calibration students on the first reference sets, on a part of the characters")
-    selected = selected_students()
-    for variant in ("all", "structure", "argument"):
-        p = {
-            r["run_set"]: {c: float(r[f"p_{c.lower()}"]) for c in COMPANIES}
-            for r in stored("structure_and_argument.csv")
-            if r["variant"] == variant
-        }
-        right = sum(min(p[s], key=p[s].get) == c for s, c in selected.items())
-        hits = [c for s, c in selected.items() if identify(p[s]) == c]
-        print(
-            f"  {variant}: right company has the smaller p for {right} of {len(selected)}, identified {len(hits)} "
-            f"({', '.join(f'{hits.count(c)} {c}' for c in COMPANIES)})"
-        )
+def print_parts():
+    print("The test on a part of the characters: held-out students of 39, the same for the wrong company, false positives of 36,")
+    print("then Claude-like models after Opus 4.7: China-based of 30, other labs of 15, starred models of other labs of 14")
+    for row in stored("parts_of_a_call.csv"):
+        part, *counts = row.values()
+        print(f"  {part:22}" + "".join(f"{x:>4}" for x in counts))
 
 
 def print_left_out():
     rows = stored("task_left_out.csv")
-    full = {
-        r["run_set"]: float(r[f"p_{RUN_SETS[r['run_set']]['company'].lower()}"])
-        for r in stored("structure_and_argument.csv")
-        if r["variant"] == "all"
-    }
-    tasks = {r["task"] for r in rows}
-    hit = Counter(r["run_set"] for r in rows if float(r["p_own_company"]) <= ALPHA and r["p_other_below_cutoff"] == "False")
-    selected = selected_students()
-    print(
-        f"One of {len(tasks)} held-out tasks left out: {sum(hit[s] == len(tasks) for s in selected)} of {len(selected)} "
-        "calibration students identified in every run"
-    )
-    for s in (s for s in selected if hit[s] < len(tasks)):
-        p = [float(r["p_own_company"]) for r in rows if r["run_set"] == s]
-        print(
-            f"  {s}: p = {full[s]:.3g} with all tasks, {min(p):.3g} to {max(p):.3g} with one left out, "
-            f"identified in {hit[s]} of {len(tasks)}"
-        )
+    print(f"One of {len(rows)} held-out tasks left out, lowest and highest count")
+    for column in list(rows[0])[1:]:
+        counts = [int(r[column]) for r in rows]
+        print(f"  {column.replace('_', ' ')}: {min(counts)} to {max(counts)}")
 
 
 def print_markers():
@@ -127,7 +98,7 @@ def print_markers():
     )
     for group in ("claude_students", "gpt_students"):
         print(f"  {group.replace('_', ' ')} below the reference models on {sum(r[group] < r['reference'] for r in kept)}")
-    for group, name in (("later_chinese", "Chinese labs"), ("later_other", "other labs")):
+    for group, name in (("later_chinese", "China-based labs"), ("later_other", "other labs")):
         above = [r["label"] for r in kept if r[group] >= r["reference"]]
         print(
             f"  later models of {name} ({counts['models'][group]}): median {ril[group]:.2f} bits on grep -ril; "
@@ -138,7 +109,7 @@ def print_markers():
 
 def print_flags():
     rows = {r.pop("teacher"): {k: int(v) for k, v in r.items()} for r in stored("shell_calls.csv")}
-    for name, teachers in (("GPT", [t for t in rows if t.startswith("GPT")]), ("Opus 4.7, 4.8 and 5", SELECTED["Anthropic"])):
+    for name, teachers in (("GPT", [t for t in rows if t.startswith("GPT")]), ("Opus 4.7, 4.8 and 5", RECENT)):
         capital, lower = (sum(rows[t][k] for t in teachers) for k in ("capital_r", "lower_r"))
         print(f"Recursive grep of {name}: -R in {capital} of {capital + lower} uses ({capital / (capital + lower):.0%})")
     sol = rows["GPT-5.6 Sol"]
@@ -159,7 +130,7 @@ def print_example():
 
 
 def main():
-    for show in (print_weights, print_structure, print_left_out, print_markers, print_flags, print_example):
+    for show in (print_weights, print_parts, print_left_out, print_markers, print_flags, print_example):
         show()
 
 

@@ -14,15 +14,15 @@ def values(name):
 
 def test_map_counts():
     rows = values("map").values()
-    for series, expected in (("Chinese labs", (18, 30)), ("other labs", (1, 14))):
+    for series, expected in (("China-based labs", (18, 30)), ("other labs", (2, 15)), ("other labs, starred (hollow)", (2, 14))):
         z = [x for row in rows for x in row.get(series, [])]
         assert (sum(x >= figures.CUTOFF for x in z), len(z)) == expected
 
 
 def test_heavier_tail_counts():
     past = {name: (sum(x <= ALPHA for x in p), len(p)) for name, p in values("threshold-tail").items()}
-    assert past["held-out students, t with 3 df"] == (30, 39)
-    assert past["Chinese labs, t with 3 df"] == (2, 30)
+    assert past["held-out students, t with 3 df"] == (38, 39)
+    assert past["China-based labs, t with 3 df"] == (10, 30)
 
 
 def test_one_reference_test_past_the_cutoff():
@@ -35,6 +35,11 @@ def test_each_student_is_highest_on_its_own_teacher():
     matrix = values("score-matrix")
     assert len(matrix) == 52
     assert all(figures.ORDER[row.index(max(row))] == teacher[model] for model, row in matrix.items())
+
+
+def test_every_pair_of_seeds_is_below_the_cutoff():
+    p = [x for row in values("seeds").values() for x in row["one pair of seeds"]]
+    assert len(p) == 260 and max(p) <= ALPHA
 
 
 def test_saves_a_pdf(tmp_path):

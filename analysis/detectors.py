@@ -21,7 +21,11 @@ COMPANIES = stored.COMPANIES
 RUN_SET_COMPANY = {row["run_set"]: row["company"] for row in stored.table("teachers.csv")}
 FIRST = {c: stored.references(c, first=True) for c in COMPANIES}
 UNRELATED = sorted(set(FIRST["Anthropic"]) | set(FIRST["OpenAI"]))
-OURS = stored.Test(reads="first")
+OURS = stored.Test(reads="first-corrected")
+# The AUROC covers the students of these seven teachers, and the averaged gains of Rawat et al. use the same seven.
+SEVEN = {"Anthropic": ["Opus 4.7", "Opus 4.8", "Opus 5"], "OpenAI": ["GPT-5.2", "GPT-5.4", "GPT-5.5", "GPT-5.6 Sol"]}
+STUDENTS = {c: [m for m, teacher, company in stored.CALIBRATION if company == c and teacher in SEVEN[c]] for c in COMPANIES}
+DETECTORS = ("Rawat et al.", "ATLAS", "SCOUT", "Classifier", "Ours")
 
 
 def load(name):
@@ -100,7 +104,7 @@ def margin(detector, model, company):
         )
     if detector == "Classifier":
         return signed(CLASSIFIER["bits"])(model)[company]
-    return OURS.statistic(model, company)
+    return OURS.company(model, company)[0]
 
 
 def auroc(positives, negatives):
@@ -108,17 +112,30 @@ def auroc(positives, negatives):
     return sum((p > n) + 0.5 * (p == n) for p in positives for n in negatives) / (len(positives) * len(negatives))
 
 
+def company_auroc(detector, company, unrelated):
+    return auroc([margin(detector, m, company) for m in STUDENTS[company]], [margin(detector, m, company) for m in unrelated])
+
+
 def auroc_table():
-    """[(detector, {company: AUROC})]. Positives: the calibration students of selected teachers. Negatives: the
-    reference models of the first Anthropic set, for both companies.
+    """[(detector, {company: AUROC})]. Positives: the calibration students of the seven teachers. Negatives: the reference
+    models of the first Anthropic set, for both companies.
     """
-    positives = {
-        c: [m for m, teacher, company in stored.CALIBRATION if company == c and teacher in stored.SELECTED[c]] for c in COMPANIES
-    }
-    return [
-        (d, {c: auroc([margin(d, m, c) for m in positives[c]], [margin(d, m, c) for m in FIRST["Anthropic"]]) for c in COMPANIES})
-        for d in ("Rawat et al.", "ATLAS", "SCOUT", "Classifier", "Ours")
-    ]
+    return [(d, {c: company_auroc(d, c, FIRST["Anthropic"]) for c in COMPANIES}) for d in DETECTORS]
+
+
+def checks_table():
+    """[(detector, OpenAI AUROC without gpt-oss, students identified, students, false positives, tests)].
+
+    The counts put the margin of each detector under our leave-one-out rule, and our own test is as it is.
+    """
+    students = [row for row in stored.CALIBRATION if row[1] in SEVEN[row[2]]]
+    rows = []
+    for d in DETECTORS:
+        test = OURS if d == "Ours" else under_our_cutoff(lambda m, d=d: {c: margin(d, m, c) for c in COMPANIES})
+        false_positives, tests = test.false_positives()
+        auroc_value = company_auroc(d, "OpenAI", [m for m in FIRST["Anthropic"] if not m.startswith("gpt-oss")])
+        rows.append((d, auroc_value, test.count(students)[0], len(students), len(false_positives), tests))
+    return rows
 
 
 def text_counts():
@@ -129,10 +146,10 @@ def text_counts():
 
     bits = under_our_cutoff(signed(CLASSIFIER["bits"]))
     false_positives, tests = bits.false_positives()
-    averaged = stored.Test(score=RAWAT["gain"].get, refs=FIRST)
+    averaged = stored.Test(score=RAWAT["gain"].get, teachers=SEVEN, refs=FIRST, standardize=False)
     return {
         "Rawat et al., thresholds with one student left out": thresholds(RAWAT),
-        "Rawat et al., students identified with gains averaged over selected teachers": averaged.count(stored.CALIBRATION)[0],
+        "Rawat et al., students identified with gains averaged over the seven teachers": averaged.count(stored.CALIBRATION)[0],
         "SCOUT, thresholds with one teacher left out": thresholds(SCOUT),
         "ATLAS, students identified with our cutoff": right(lambda m: ATLAS[m]["mean_z"]),
         "ATLAS, the same on commands that every model finished": right(lambda m: ATLAS[m]["mean_z_shared_commands"]),
@@ -153,6 +170,9 @@ def main():
     print(f"\n{'AUROC':<14}" + "".join(f"{c:>12}" for c in COMPANIES))
     for name, values in auroc_table():
         print(f"{name:<14}" + "".join(f"{values[c]:>12.2f}" for c in COMPANIES))
+    print("\nOpenAI AUROC without gpt-oss, then students and false positives with each margin under our rule")
+    for name, value, right, n, false_positives, tests in checks_table():
+        print(f"{name:<14}{value:>12.2f}{f'{right} of {n}':>12}{f'{false_positives} of {tests}':>12}")
     print()
     for what, value in text_counts().items():
         print(f"{what}: {value}")

@@ -1,0 +1,5 @@
+part,held_out,held_out_wrong,false_positives,china_based,other_unstarred,other_starred
+all,39,0,1,18,2,2
+format,24,1,1,0,0,0
+everything but values,18,0,0,0,0,0
+values,39,0,1,20,1,3

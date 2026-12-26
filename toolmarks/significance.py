@@ -1,26 +1,64 @@
 """From scores to a p-value and a verdict and the intervals of the paper."""
 
+import math
+
 import numpy as np
-from scipy import stats
+from scipy import special, stats
 
 ALPHA = 0.05 / 4  # the cutoff of the test
 STRICT_ALPHA = 0.05 / 29  # a teacher is left out if a model that predates it passes this cutoff
 
 
+class Null:
+    """The normal that gave the reference values, for one-sided tests of one more value."""
+
+    def __init__(self, reference):
+        reference = np.asarray(reference, dtype=float)
+        self.m, self.mean, self.sd = len(reference), float(reference.mean()), float(reference.std(ddof=1))
+        self.scale = self.sd * math.sqrt(1 + 1 / self.m)
+
+    def test(self, value, df=None):
+        """(t, p) of a value. ``df`` replaces the m - 1 degrees of freedom (heavier-tailed null)."""
+        t = (float(value) - self.mean) / self.scale
+        return t, float(special.stdtr(df or self.m - 1, -t))
+
+    def cutoff(self, alpha=ALPHA):
+        """The value at which p equals alpha."""
+        return self.mean + self.scale * float(stats.t.isf(alpha, self.m - 1))
+
+
 def predictive_t(value, reference, df=None):
-    """One-sided p-value of ``value`` as one more draw from the normal that gave the ``reference`` values.
+    """(t, p): one-sided p-value of ``value`` as one more draw from the normal that gave the ``reference`` values."""
+    return Null(reference).test(value, df)
 
-    Returns (t, p). ``df`` replaces the m - 1 degrees of freedom (heavier-tailed null).
+
+class CompanyNull:
+    """The test of one company against a list of reference models, each {teacher: s_T}.
+
+    z_T is s_T in standard deviations of the reference models from their mean, and v_c is the mean of z_T over ``teachers``.
+    ``standardize=False`` averages s_T itself.
     """
-    reference = np.asarray(reference, dtype=float)
-    m = len(reference)
-    t = (value - reference.mean()) / (reference.std(ddof=1) * np.sqrt(1 + 1 / m))
-    return float(t), float(stats.t.sf(t, df or m - 1))
 
+    def __init__(self, references, teachers, standardize=True):
+        self.teachers = teachers
+        values = np.array([[r[t] for t in teachers] for r in references], dtype=float)
+        k = len(teachers)
+        self.mean = values.mean(axis=0) if standardize else np.zeros(k)
+        self.sd = values.std(axis=0, ddof=1) if standardize else np.ones(k)
+        self.null = Null(((values - self.mean) / self.sd).mean(axis=1))
 
-def company_statistic(scores, teachers):
-    """v_c(M): the mean of s_T(M) over the selected teachers of a company."""
-    return float(np.mean([scores[t] for t in teachers]))
+    def z_scores(self, own):
+        """{teacher: z_T} of a model with the scores ``own`` = {teacher: s_T}."""
+        return {t: (own[t] - m) / sd for t, m, sd in zip(self.teachers, self.mean.tolist(), self.sd.tolist())}
+
+    def statistic(self, own):
+        """v_c of a model."""
+        return sum(self.z_scores(own).values()) / len(self.teachers)
+
+    def test(self, own, df=None):
+        """(v_c, t, p) of a model that is not in the reference set."""
+        v = self.statistic(own)
+        return v, *self.null.test(v, df)
 
 
 def identify(p_values, alpha=ALPHA):
@@ -40,14 +78,3 @@ def clopper_pearson(k, n, level=0.95):
 def upper_bound(k, n, level=0.95):
     """Exact two-sided upper limit for k false positives in n tests."""
     return clopper_pearson(k, n, level)[1]
-
-
-def cluster_bootstrap(hits, groups, draws=100_000, seed=0, level=0.95):
-    """Percentile interval for a rate when whole groups (here: sets of teacher runs) are resampled."""
-    names = sorted(set(groups))
-    table = np.array([[sum(h for h, g in zip(hits, groups) if g == name), groups.count(name)] for name in names])
-    picks = np.random.default_rng(seed).integers(0, len(names), (draws, len(names)))
-    sums = table[picks].sum(axis=1)
-    tail = 50 * (1 - level)
-    low, high = np.percentile(sums[:, 0] / sums[:, 1], [tail, 100 - tail])
-    return float(low), float(high)

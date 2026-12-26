@@ -1,6 +1,5 @@
 """The held-out tool calls and the part of the call that each of their characters belongs to."""
 
-import json
 import re
 
 import numpy as np
@@ -22,16 +21,15 @@ def tool_calls(runs, split):
 
 
 def character_parts(call):
-    """(part, in_string) for each character of a rendered call.
+    """The index in PARTS of each character of a rendered call.
 
-    part indexes PARTS: the header, argument keys and outer braces and commas are format, the two quotes of a string
-    value are quote, and the rest of the values is split into spaces and punctuation or other text. in_string marks the
-    text strictly inside string values; it is all False if the arguments are not JSON.
+    The header, argument keys and outer braces and commas are format, the two quotes of a string value are quote, and the
+    rest of the values is split into spaces and punctuation or other text.
     """
-    part, in_string = np.full(len(call), FORMAT, np.int8), np.zeros(len(call), bool)
+    part = np.full(len(call), FORMAT, np.int8)
     header = HEADER.match(call)
     if header is None:
-        return part, in_string
+        return part
     part[header.start(1) : header.end(1)] = TOOL_NAME
     tokens = [(m.start(), m.end(), m.group()) for m in JSON_TOKEN.finditer(call, header.end())]
     words = [token for _, _, token in tokens if not token.isspace()]
@@ -55,21 +53,15 @@ def character_parts(call):
             inner = slice(start + quoted, end - quoted)
             part[start:end] = QUOTE
             part[inner] = [VALUE_PUNCT if c.isspace() or c in PUNCTUATION else VALUE_CONTENT for c in call[inner]]
-            in_string[inner] = quoted
-    try:
-        json.loads(call[header.end() :])
-    except ValueError:
-        in_string[:] = False
-    return part, in_string
+    return part
 
 
 def layout_parts(held_calls, layout):
     """character_parts of every held-out character, in the order of the layout."""
-    part, in_string = np.zeros(layout.size, np.int8), np.zeros(layout.size, bool)
+    part = np.zeros(layout.size, np.int8)
     for run_set, task, index, call in held_calls:
-        where = layout.slice(run_set, task, index)
-        part[where], in_string[where] = character_parts(call)
-    return part, in_string
+        part[layout.slice(run_set, task, index)] = character_parts(call)
+    return part
 
 
 def part_shares(part, weights):

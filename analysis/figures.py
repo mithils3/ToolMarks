@@ -22,11 +22,11 @@ from scipy import stats
 from analysis import controls, known_answers, what_the_test_reads
 from analysis import public_models as public
 from toolmarks.significance import ALPHA, STRICT_ALPHA
-from toolmarks.stored import CALIBRATION, COMPANIES, HELD_OUT, TEACHERS, Test, scores, students, table
+from toolmarks.stored import CALIBRATION, COMPANIES, HELD_OUT, TEACHERS, Test, scores, table
 
 ORDER = sorted(TEACHERS, key=lambda t: (COMPANIES.index(TEACHERS[t]["company"]), TEACHERS[t]["released"]))
 RUN_SETS = [r["run_set"] for r in sorted(table("teachers.csv"), key=lambda r: ORDER.index(r["teacher"]))]
-GROUPS = ("Chinese labs", "other labs")
+GROUPS = ("China-based labs", "other labs")
 CUTOFF = float(stats.norm.isf(ALPHA))
 
 
@@ -35,14 +35,14 @@ def z(p):
 
 
 def group(model):
-    return GROUPS[0] if public.chinese(model) else GROUPS[1]
+    return GROUPS[0] if public.china_based(model) else GROUPS[1]
 
 
 def by_lab(models, company="Anthropic", starred=False):
-    """{"lab (group of labs)": {series: [z]}}, Chinese labs first. ``starred`` puts starred models in their own series."""
+    """{"lab (group of labs)": {series: [z]}}, China-based labs first. ``starred`` puts starred models in their own series."""
     out = {}
-    for m in sorted(models, key=lambda m: (not public.chinese(m), public.MODELS[m]["lab"].lower())):
-        row = out.setdefault(f"{public.MODELS[m]['lab']}{' (China)' if public.chinese(m) else ''}", {})
+    for m in sorted(models, key=lambda m: (not public.china_based(m), public.MODELS[m]["lab"].lower())):
+        row = out.setdefault(f"{public.MODELS[m]['lab']}{' (China)' if public.china_based(m) else ''}", {})
         series = group(m) + (", starred (hollow)" if starred and public.MODELS[m]["starred"] else "")
         row.setdefault(series, []).append(z(public.p_value(m, company)))
     return out
@@ -50,7 +50,7 @@ def by_lab(models, company="Anthropic", starred=False):
 
 def map_of_releases():
     """Releases after Opus 4.7. Starred models are drawn hollow and are not part of the counts."""
-    return by_lab([m for m in public.on_map() if public.released(m) > public.OPUS_47], starred=True)
+    return by_lab(public.after(public.OPUS_47), starred=True)
 
 
 def base_versions():
@@ -64,11 +64,11 @@ def base_versions():
 
 
 def jumps():
-    """s_T(M) of the older and the newer version of three model lines, on four teachers."""
+    """s_T(M) of the older and the newer version of three model lines, on five teachers."""
     return {
-        f"{old} to {new}: {t}": {"older version": [public.score(old, [t])], "newer version": [public.score(new, [t])]}
+        f"{old} to {new}: {t}": {"older version": [public.score(old, t)], "newer version": [public.score(new, t)]}
         for old, new in public.VERSIONS
-        for t in ("Opus 4.7", "Opus 4.8", "GPT-5.6 Sol", "Opus 5")
+        for t in ("Opus 4.7", "Opus 4.8", "Fable 5", "Opus 5", "GPT-5.6 Sol")
     }
 
 
@@ -109,10 +109,9 @@ def style_bits(**series):
 def seeds():
     """p of each set of teacher runs for the teacher's company, over the 20 pairs of seeds (weights, student)."""
     out = {run_set: {"one pair of seeds": []} for run_set in RUN_SETS}
-    for w, s in known_answers.repeats():
-        test = Test(weight_seed=w)
-        for model, _, company in students(s):
-            out[model.rsplit("-s", 1)[0]]["one pair of seeds"].append(test.company(model, company)[1])
+    for row in known_answers.repeats().values():
+        for run_set, p in row.items():
+            out[run_set]["one pair of seeds"].append(p)
     return out
 
 
@@ -155,31 +154,27 @@ def null_calibration():
     The i-th smallest of n independent uniform p-values is Beta(i, n + 1 - i), which gives the pointwise 95% band.
     """
     test = Test()
-    p = np.sort([test.company(r, c)[1] for c in COMPANIES for r in test.refs[c]])
+    p = np.sort([test.p_value(r, c) for c in COMPANIES for r in test.refs[c]])
     n, rank = len(p), np.arange(1, len(p) + 1)
     bounds = (stats.beta.ppf(q, rank, n + 1 - rank) for q in (0.975, 0.025))
     return np.column_stack([stats.norm.isf(x) for x in (p, (rank - 0.5) / n, *bounds)])
 
 
 def p_of_series(df=None):
-    """Sorted p-values of the held-out students for their own company, and of the Chinese-lab releases after Opus 4.7."""
+    """Sorted p-values of the held-out students for their own company, and of the releases of China-based labs after Opus 4.7."""
     test = Test(df=df)
-    china = [m for m in public.on_map() if public.chinese(m) and public.released(m) > public.OPUS_47]
     return {
-        "held-out students": sorted(test.company(m, c)[1] for m, _, c in HELD_OUT),
-        "Chinese labs": sorted(public.p_value(m, "Anthropic", df=df) for m in china),
+        "held-out students": sorted(test.p_value(m, c) for m, _, c in HELD_OUT),
+        GROUPS[0]: sorted(test.p_value(m, "Anthropic") for m in public.LATER[public.CHINA]),
     }
 
 
 def threshold():
     out = p_of_series()
     test = Test()
-    later = [m for m in public.on_map() if public.released(m) > public.OPUS_47]
-    out["other labs"] = sorted(
-        public.p_value(m, "Anthropic") for m in later if not public.chinese(m) and not public.MODELS[m]["starred"]
-    )
-    out["unrelated models"] = sorted(test.company(r, c)[1] for c in COMPANIES for r in test.refs[c])
-    out["unrelated, Anthropic only"] = sorted(test.company(r, "Anthropic")[1] for r in test.refs["Anthropic"])
+    out["other labs"] = sorted(test.p_value(m, "Anthropic") for m in public.LATER[public.OTHER])
+    out["unrelated models"] = sorted(test.p_value(r, c) for c in COMPANIES for r in test.refs[c])
+    out["unrelated, Anthropic only"] = sorted(test.p_value(r, "Anthropic") for r in test.refs["Anthropic"])
     return out
 
 
@@ -276,7 +271,7 @@ FIGURES = {
     ),
     "style-public": (
         lambda: style_bits(
-            later_chinese="later models, Chinese labs", later_other="later models, other labs", reference="reference models"
+            later_chinese="later models, China-based labs", later_other="later models, other labs", reference="reference models"
         ),
         draw_dots,
         {"xlabel": BITS},

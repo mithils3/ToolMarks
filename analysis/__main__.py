@@ -1,4 +1,4 @@
-"""Print every result of the paper that follows from the stored scores.
+"""Print every result of the paper that follows from the stored losses.
 
 python -m analysis
 """

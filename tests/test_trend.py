@@ -17,8 +17,6 @@ def synthetic(seed=0, per_company=(3, 4, 2, 5, 3, 4)):
                     "company": f"c{c}",
                     "K": int((i + c) % 4),
                     "closeness": float(rng.normal()),
-                    "released": "2026-03-01",
-                    "first_set": True,
                 }
             )
     return rows
@@ -66,30 +64,12 @@ def test_reaching_counts_ties_and_drops_nan():
     assert trend.reaching(np.array([0.1, 0.3, np.nan, 0.3 - 1e-15]), 0.3) == (2, 3)
 
 
-def test_random_labels_are_repeatable():
-    rows = synthetic()
-    first = trend.random_chinese_labels(rows, {"c0", "c1"}, draws=15)
-    assert first == trend.random_chinese_labels(rows, {"c0", "c1"}, draws=15)
-    assert first[1] == 15  # all C(6, 2) sets, each once
-
-
-def test_family_wise_counts_every_set():
-    reported = ["Alibaba", "DeepSeek"]
-    rows = synthetic()
-    for r in rows:
-        r["company"] = dict(zip(["c0", "c1"], reported)).get(r["company"], r["company"])
-        r["released"] = f"2026-0{1 + r['K']}-1{int(r['model'][1])}"
-    out = trend.family_wise(rows)
-    assert out["all"][1] == math.comb(6, 2) and out["all"][0] >= 1  # the real choice is one of the sets
-    assert out["registered"][1] == math.comb(4, 2)
-
-
 def test_company_comparison():
     rows = [{"company": "DeepSeek", "claude_like": 1}] * 3 + [{"company": c, "claude_like": 0} for c in "abcd"]
     out = trend.company_comparison(rows)
     assert out["models"] == (3, 3, 0, 4)
     assert out["companies"] == (1, 1, 0, 4)
-    assert abs(out["p_companies"] - 0.2) < 0.02  # one of five companies can carry the label
+    assert math.isclose(out["p_companies"], 1 / 5)  # one of five companies can carry the label
     assert math.isclose(out["p_models"], 1 / math.comb(7, 3))
 
 
@@ -107,3 +87,22 @@ def test_lag_and_bands():
     out = trend_versions.bands(rows, "size", trend_versions.SIZE_BANDS)
     assert out["under 10B"][0] == (1.0, 1)
     assert out["10B to 100B"][1] == (2.0, 1)
+
+
+def test_weaker_results_of_the_paper():
+    rows = trend.reads()
+    fit = trend.pooled_fit(rows, trend.REPORTED)
+    assert (len(rows), round(fit["d"], 3), round(fit["se"], 3), round(fit["df"], 2)) == (127, 0.270, 0.152, 9.32)
+    assert trend.random_groups(rows) == (8278, 1184040)
+    c = trend.company_comparison(trend.public_models())
+    assert c["models"] == (22, 53, 4, 49) and c["companies"] == (7, 7, 4, 17)
+    assert (round(c["p_models"], 6), round(c["p_companies"], 3)) == (8.7e-5, 0.019)
+    assert {n: round(f["difference"]["p"], 2) for n, f in trend.contrast_fits(rows).items()} == {39: 0.61, 57: 0.18}
+
+
+def test_closest_teachers():
+    rows = trend.reads()
+    released = {r["model"]: r["released"] for r in rows}
+    for r in trend.table("trend/closest_teacher.csv"):
+        assert trend_versions.closest_teacher(r["model"], released[r["model"]]) == r["closest_teacher"]
+    assert trend_versions.by_teacher(rows)[0] == {"Opus 4.8": 10, "Opus 4.5": 5, "Opus 4.6": 3, "Opus 4.7": 1}

@@ -2,64 +2,65 @@
 
     python -m analysis.trend
 
-Closeness to Claude is a model's score for Claude in standard deviations of the first 9 reference models. ``K`` is the number of
-Claude teachers released before the model, and ``d`` is the extra rise in closeness per teacher at one group of companies over
-all others. Errors are clustered by company (CR2 with Satterthwaite degrees of freedom). ``data/trend/`` holds the stored
-closeness of every model; which public models are Claude-like comes from their scores (``analysis.public_models``). The other
-versions of the comparison follow (``analysis.trend_versions``).
+Closeness to Claude is a model's company statistic for Anthropic in standard deviations of the 19 reference models. ``K`` is
+the number of Claude teachers released before the model, and ``d`` is the extra rise in closeness per teacher at one group of
+companies over all others. Errors are clustered by company (CR2 with Satterthwaite degrees of freedom). ``data/trend/`` lists
+the models, and their scores come from the stored losses. The other versions of the comparison follow
+(``analysis.trend_versions``).
 """
 
 import itertools
 import math
-import random
-from datetime import date
 
 import numpy as np
 from scipy import stats
 
 from analysis import public_models as public_map
-from toolmarks.significance import ALPHA
-from toolmarks.stored import TEACHERS, table
+from analysis.public_models import fisher
+from toolmarks.stored import COMPANIES, SELECTED, TEACHERS, log_ratios, references, table
 
 NAMED = frozenset({"Alibaba", "DeepSeek", "MiniMax", "Moonshot", "Xiaomi", "Zhipu"})  # the companies of Anthropic's report
 REPORTED = NAMED | {"StepFun"}  # StepFun is named only by the advisory
 CLAUDE_DATES = sorted({row["released"] for row in TEACHERS.values() if row["company"] == "Anthropic"})
-FROZEN = "2026-11-27"  # models released after this day are new to the frozen test
-LABEL_SEED, LABEL_DRAWS = 20261211, 200_000  # random sets of companies labelled Chinese
-RELABEL_SEED, RELABEL_DRAWS = 20261219, 20_000  # random sets of companies labelled reported
+LAST_DAY = "2026-11-27"  # models released after this day are compared on their own
+
+
+def closeness(model):
+    """(v - mean) / sd over the reference models for Anthropic, without the model itself if it is one of them."""
+    null = public_map.TEST.null("Anthropic", model).null
+    return (public_map.TEST.company(model, "Anthropic")[0] - null.mean) / null.sd
 
 
 def reads():
-    """The models with a stored closeness to Claude, with ``K``.
+    """The models of the trend comparisons with their closeness to Claude and ``K``.
 
     ``size_b`` and ``weights_b`` are total parameters in billions, empty if unknown: the first takes the size in the model
     name before the size of the weights file, the second the other way round. ``starred`` models are left out of some
-    comparisons, ``first_set`` marks the 39 models of the first time-trend fits, and the two ``bits`` columns are bits per
-    character toward the Claude and the GPT teachers.
+    comparisons. ``first_set`` marks the 39 models and ``contrast_set`` the 57 models of the comparison with OpenAI.
     """
     rows = table("trend/reads.csv")
     for r in rows:
         r["K"] = sum(day < r["released"] for day in CLAUDE_DATES)
-        r["closeness"] = float(r["closeness"])
-        r["starred"], r["first_set"] = r["starred"] == "1", r["first_set"] == "1"
+        r["closeness"] = closeness(r["model"])
+        for flag in ("starred", "first_set", "contrast_set"):
+            r[flag] = r[flag] == "1"
     return rows
 
 
 def public_models():
-    """The public models, without base models and documented ones, with their p-value in the test for Anthropic."""
+    """The public models, without base models and documented ones, with their closeness to Claude."""
     rows = []
     for model, row in public_map.MODELS.items():
         if public_map.is_base(model) or public_map.documented(model):
             continue
-        p = public_map.p_value(model, "Anthropic")
         rows.append(
             {
                 "model": model,
                 "company": row["lab"],
                 "released": row["released"],
-                "chinese": public_map.chinese(model),
-                "p": p,
-                "claude_like": int(p <= ALPHA),
+                "china_based": public_map.china_based(model),
+                "closeness": closeness(model),
+                "claude_like": int(public_map.TEST.passes(model, "Anthropic")),
             }
         )
     return rows
@@ -78,7 +79,7 @@ def company_index(rows):
 def group_fit(x, y, company, groups):
     """Least squares of y = a + b x + c g + d x g, one fit for each row g of ``groups`` (fits, models).
 
-    Returns {"d", "se" (CR2), "se_cr1", "df" (Satterthwaite)}, one array each, NaN where the design is singular. A cluster
+    Returns {"d", "se" (CR2), "df" (Satterthwaite)}, one array each, NaN where the design is singular. A cluster
     whose block of I - H is singular gets the pseudo-inverse square root.
     """
     g = np.atleast_2d(groups).astype(float)
@@ -91,23 +92,20 @@ def group_fit(x, y, company, groups):
     e = y - (X @ beta)[..., 0]
     residual_maker = np.eye(len(y)) - X @ M @ Xt
     h = M[:, :, 3]
-    n, G = len(y), company.max() + 1
-    cr1 = cr2 = 0
+    cr2 = 0
     U = []
-    for c in range(G):
+    for c in range(company.max() + 1):
         i = np.flatnonzero(company == c)
         w, Q = np.linalg.eigh(residual_maker[:, i[:, None], i])
         inverse_root = np.where(w > 1e-10, np.clip(w, 1e-10, None) ** -0.5, 0.0)
         a = (Q * inverse_root[:, None, :]) @ Q.transpose(0, 2, 1) @ (X[:, i] @ h[..., None])
         cr2 += (a[..., 0] * e[:, i]).sum(axis=1) ** 2
-        cr1 += np.einsum("ski,sk,si->s", X[:, i], e[:, i], h) ** 2
         U.append((residual_maker[:, :, i] @ a)[..., 0])
     U = np.stack(U, axis=1)
     C = U @ U.transpose(0, 2, 1)
     values = {
         "d": beta[:, 3, 0],
         "se": np.sqrt(cr2),
-        "se_cr1": np.sqrt(cr1 * G / (G - 1) * (n - 1) / (n - 4)),
         "df": np.trace(C, axis1=1, axis2=2) ** 2 / (C**2).sum(axis=(1, 2)),
     }
     out = {name: np.full(len(g), np.nan) for name in values}
@@ -160,106 +158,51 @@ def random_groups(rows):
     return reaching(gaps, real)
 
 
-def random_chinese_labels(rows, chinese, draws=LABEL_DRAWS):
-    """(sets that reach, sets): the label "Chinese" on ``draws`` distinct random sets of as many companies."""
-    names, company = company_index(rows)
-    k = len(chinese & set(names))
-    rng = np.random.default_rng(LABEL_SEED)
-    sets = {}  # keeps the order of the draws
-    while len(sets) < draws:
-        sets[tuple(sorted(rng.choice(len(names), size=k, replace=False).tolist()))] = None
-    gaps = slope_gaps(column(rows, "K"), column(rows, "closeness"), company, np.array(list(sets)))
-    return reaching(gaps, pooled_fit(rows, chinese)["d"])
-
-
 def company_comparison(rows):
     """Claude-like models and companies, reported against others, with their one-sided p-values.
 
-    The permutation gives the label "reported" to random sets of 7 companies; its statistic is the difference in the share of
-    Claude-like models.
+    The permutation gives the label "reported" to every set of as many companies; its statistic is the difference in the share
+    of Claude-like models.
     """
-    models = {}
-    for r in rows:
-        models.setdefault(r["company"], []).append(r["claude_like"])
-    names = sorted(models)
-    reported = [c for c in names if c in REPORTED]
+    names, company = company_index(rows)
+    like = np.bincount(company, weights=column(rows, "claude_like"))
+    models = np.bincount(company).astype(float)
+    reported = np.array([c in REPORTED for c in names])
 
-    def counts(companies):
-        flags = [flag for c in companies for flag in models[c]]
-        return sum(flags), len(flags)
+    def gap(k, n):
+        return k / n - (like.sum() - k) / (models.sum() - n)
 
-    total, n = counts(names)
-
-    def gap(companies):
-        k, size = counts(companies)
-        return k / size - (total - k) / (n - size)
-
-    observed = gap(reported)
-    rng = random.Random(RELABEL_SEED)
-    at_least = sum(gap(rng.sample(names, len(reported))) >= observed - 1e-12 for _ in range(RELABEL_DRAWS))
-    others = [c for c in names if c not in REPORTED]
-    (a, na), (b, nb) = counts(reported), counts(others)
+    sets = company_sets(len(names), int(reported.sum()))
+    gaps = gap(like[sets].sum(axis=1), models[sets].sum(axis=1))
+    reach, n = reaching(gaps, gap(like[reported].sum(), models[reported].sum()))
+    a, na, b, nb = (int(x[side].sum()) for side in (reported, ~reported) for x in (like, models))
     return {
         "models": (a, na, b, nb),
-        "companies": tuple(x for side in (reported, others) for x in (sum(any(models[c]) for c in side), len(side))),
-        "p_models": fisher(a, na, b, nb),
-        "p_companies": (at_least + 1) / (RELABEL_DRAWS + 1),
+        "companies": tuple(int(x) for side in (reported, ~reported) for x in ((like[side] > 0).sum(), side.sum())),
+        "p_models": fisher((a, na), (b, nb)),
+        "p_companies": reach / n,
     }
 
 
-def fisher(a, na, b, nb):
-    """One-sided Fisher test that a of na is a larger share than b of nb."""
-    return float(stats.fisher_exact([[a, na - a], [b, nb - b]], alternative="greater").pvalue)
+def mean_ratio(model, company):
+    """The mean of r_T over the teachers of a company, minus the same mean over its reference models."""
+
+    def mean(m):
+        return float(np.mean([log_ratios(m)[t] for t in SELECTED[company]]))
+
+    return mean(model) - float(np.mean([mean(r) for r in references(company)]))
 
 
-def claude_minus_openai(rows):
-    """{number of models: fit of (bits toward Claude) - (bits toward GPT) on K} for the first set of models and for all."""
-    with_bits = [dict(r, contrast=float(r["claude_bits"]) - float(r["openai_bits"])) for r in rows if r["claude_bits"]]
-    sets = ([r for r in with_bits if r["first_set"]], with_bits)
-    return {len(s): pooled_fit(s, REPORTED, y="contrast") for s in sets}
-
-
-def years(rows):
-    return np.array([(date.fromisoformat(r["released"]) - date(2026, 1, 1)).days / 365.25 for r in rows])
-
-
-def reported_sets(rows):
-    """(groups, real group) for every choice of as many companies as are reported, over the models of ``rows``."""
-    names, company = company_index(rows)
-    k = len(set(names) & REPORTED)
-    sets = company_sets(len(names), k)
-    member = np.zeros((len(sets), len(names)), bool)
-    np.put_along_axis(member, sets.astype(int), True, axis=1)
-    return member[:, company], np.array([r["company"] in REPORTED for r in rows])
-
-
-def largest_t(rows, groups):
-    """For each group, the largest t of ``d`` over four fits: release date or K, CR1 or CR2 errors. Singular sets give inf."""
-    _, company = company_index(rows)
-    t = []
-    for x in (years(rows), column(rows, "K")):
-        f = group_fit(x, column(rows, "closeness"), company, groups)
-        t += [f["d"] / f["se_cr1"], f["d"] / f["se"]]
-    best = np.max(t, axis=0)
-    return np.where(np.isfinite(best), best, np.inf)
-
-
-def family_wise(rows):
-    """The family-wise test on the first set of models.
-
-    "all": every choice of reported companies, fitted on all models (the real choice is one of them). "registered": choices
-    among the unreported companies only, fitted without the reported models, against the same real statistic.
-    """
-    first = [r for r in rows if r["first_set"]]
-    groups, real_group = reported_sets(first)
-    real = float(largest_t(first, real_group)[0])
-    reach, n = reaching(largest_t(first, groups), real)
-    others = [r for r in first if r["company"] not in REPORTED]
-    names, company = company_index(others)
-    sets = company_sets(len(names), len({r["company"] for r in first} & REPORTED))
-    placebo = np.array([np.isin(company, s) for s in sets])
-    placebo_reach, placebo_n = reaching(largest_t(others, placebo), real)
-    return {"all": (reach, n, reach / n), "registered": (placebo_reach, placebo_n, (1 + placebo_reach) / (1 + placebo_n))}
+def contrast_fits(rows):
+    """{number of models: {"claude", "gpt", "difference": fit on K}} for the 39 and the 57 models, in r_T."""
+    out = {}
+    for flag in ("first_set", "contrast_set"):
+        chosen = [
+            dict(r, **dict(zip(("claude", "gpt"), (mean_ratio(r["model"], c) for c in COMPANIES)))) for r in rows if r[flag]
+        ]
+        chosen = [dict(r, difference=r["claude"] - r["gpt"]) for r in chosen]
+        out[len(chosen)] = {y: pooled_fit(chosen, REPORTED, y=y) for y in ("claude", "gpt", "difference")}
+    return out
 
 
 def weaker_results():
@@ -269,29 +212,27 @@ def weaker_results():
     reach, n = random_groups(rows)
     print(
         f"Trend with the number of earlier Claude teachers, {len(rows)} models: d {f['d']:.3f} (se {f['se']:.3f},"
-        f" df {f['df']:.2f}), p {f['p']:.3f} two-sided; {(1 + reach) / (1 + n):.3f} in random groups, (1+{reach:,})/(1+{n:,})"
+        f" df {f['df']:.2f}), p {f['p']:.3f} two-sided; {(1 + reach) / (1 + n):.4f} in random groups, (1+{reach:,})/(1+{n:,})"
     )
     c = company_comparison(public)
     a, na, b, nb = c["models"]
     ca, ma, cb, mb = c["companies"]
     print(
         f"Seven reported companies against other labs: models {a} of {na} against {b} of {nb}; companies {ca} of {ma} against"
-        f" {cb} of {mb}; p {c['p_models']:.2g} on models (Fisher), {c['p_companies']:.2g} with company labels permuted"
+        f" {cb} of {mb}; p {c['p_models']:.2g} on models (Fisher), {c['p_companies']:.3f} with company labels permuted"
     )
-    fits = claude_minus_openai(rows)
-    print("Claude minus OpenAI contrast, two-sided p:", " and ".join(f"{x['p']:.4f} (n {size})" for size, x in fits.items()))
-    w = family_wise(rows)
-    reach, n, p = w["all"]
-    print(f"Family-wise test of four time-trend fits: {reach:,} of {n:,} sets reach the real maximum, p {p:.4f}")
-    reach, n, p = w["registered"]
-    print(f"  registered variant, placebo fits on unreported companies only: (1+{reach})/(1+{n:,}) = {p:.3f}")
+    fits = contrast_fits(rows)
+    print(
+        "Claude minus OpenAI contrast in r_T, two-sided p:",
+        " and ".join(f"{x['difference']['p']:.2f} (n {n})" for n, x in fits.items()),
+    )
     moonshot = [r["claude_like"] for r in public if r["company"] == "Moonshot"]
     print(f"Models of Moonshot that are Claude-like: {sum(moonshot)} of {len(moonshot)}")
-    new = [r for r in public if r["released"] > FROZEN]
+    new = [r for r in public if r["released"] > LAST_DAY]
     a, b = ([r["claude_like"] for r in new if (r["company"] in REPORTED) == side] for side in (True, False))
     print(
-        f"Models released after {FROZEN} that are Claude-like, reported against others (not the frozen test):"
-        f" {sum(a)} of {len(a)} against {sum(b)} of {len(b)}, p {fisher(sum(a), len(a), sum(b), len(b)):.2f} (Fisher)"
+        f"Models released after {LAST_DAY} that are Claude-like, reported against others:"
+        f" {sum(a)} of {len(a)} against {sum(b)} of {len(b)}, p {fisher((sum(a), len(a)), (sum(b), len(b))):.2f} (Fisher)"
     )
 
 

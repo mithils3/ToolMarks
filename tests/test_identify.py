@@ -75,7 +75,7 @@ def test_company_tests_agree_with_the_stored_test():
     names = {m for company in stored.COMPANIES for m in stored.references(company)}
     tests = identify.company_tests(stored.scores(model), {m: stored.scores(m) for m in names})
     for company in stored.COMPANIES:
-        assert tests[company][1:3] == pytest.approx(stored.Test().company(model, company))
+        assert tests[company][:3] == pytest.approx(stored.Test().company(model, company))
 
 
 def test_stored_weights_need_only_the_suspect(tmp_path, monkeypatch, capsys):

@@ -92,7 +92,7 @@ def test_detector_table():
         ("Rawat et al.", 11, 2, 9, 9),
         ("ATLAS", 12, 1, 18, 18),
         ("SCOUT", 12, 1, 9, 9),
-        ("Ours", 12, 0, 0, 9),
+        ("Ours", 13, 0, 1, 9),
     ]
 
 
@@ -105,6 +105,16 @@ def test_auroc_table():
         "Classifier": ("0.36", "1.00"),
         "Ours": ("1.00", "1.00"),
     }
+
+
+def test_checks_table():
+    assert [(name, f"{auroc:.2f}", *counts) for name, auroc, *counts in detectors.checks_table()] == [
+        ("Rawat et al.", "0.95", 0, 10, 1, 16),
+        ("ATLAS", "0.88", 7, 10, 0, 16),
+        ("SCOUT", "1.00", 7, 10, 0, 16),
+        ("Classifier", "1.00", 0, 10, 1, 16),
+        ("Ours", "1.00", 10, 10, 1, 16),
+    ]
 
 
 def test_counts_named_in_the_text():

@@ -1,11 +1,11 @@
 run_set,teacher,company,released,selected
-claude-opus-4-5,Opus 4.5,Anthropic,2025-11-24,no
-claude-opus-4-6,Opus 4.6,Anthropic,2026-02-05,no
+claude-opus-4-5,Opus 4.5,Anthropic,2025-11-24,yes
+claude-opus-4-6,Opus 4.6,Anthropic,2026-02-05,yes
 claude-opus-4-7-may,Opus 4.7,Anthropic,2026-04-16,yes
 claude-opus-4-7-aug,Opus 4.7,Anthropic,2026-04-16,yes
 claude-opus-4-8,Opus 4.8,Anthropic,2026-05-28,yes
 claude-opus-5,Opus 5,Anthropic,2026-07-24,yes
-claude-fable-5,Fable 5,Anthropic,2026-06-09,no
+claude-fable-5,Fable 5,Anthropic,2026-06-09,yes
 gpt-5.2-high,GPT-5.2,OpenAI,2025-12-11,yes
 gpt-5.2-none,GPT-5.2,OpenAI,2025-12-11,yes
 gpt-5.4,GPT-5.4,OpenAI,2026-03-05,yes

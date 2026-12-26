@@ -4,11 +4,11 @@ There are three ways in, from the cheapest to the most expensive.
 
 | | What you do | What you need |
 |---|---|---|
-| 1 | Recompute the tables, counts and p-values from the stored scores | a laptop, no download |
+| 1 | Recompute the tables, counts and p-values from the stored losses | a laptop, no download |
 | 2 | Train the 13 students of one seed, read the reference models, and test a model | one GPU with 96 GB (more for the largest reference model), the public runs |
 | 3 | Train all 184 students and read all 171 public models | several GPUs, the public runs, the released weights of each model |
 
-## 1. From the stored scores
+## 1. From the stored losses
 
 ```
 pip install -e ".[detectors,figures,test]"
@@ -19,14 +19,19 @@ pytest                                    # checks the main numbers against the 
 
 | Result in the paper | Command |
 |---|---|
-| Students with a known teacher (147 of 158 identified, 0 wrong), with confidence intervals | `python -m analysis.known_answers` |
-| Which teachers the test uses, repeat training runs, students of other base models | `python -m analysis.known_answers` |
-| Map of public models (18 of 30 against 1 of 14), counts for 2026, base models | `python -m analysis.public_models` |
-| Models released after Opus 5 against all earlier models | `python -m analysis.public_models` |
-| Choice of reference models, other choices in the test, a null distribution with heavier tails | `python -m analysis.controls` |
+| Students with a known teacher (158 of 158 identified, 0 wrong), with confidence intervals | `python -m analysis.known_answers` |
+| Unrelated models (1 of 36 reference tests, 0 of 8 held-out public models), choice of teachers, repeat training runs | `python -m analysis.known_answers` |
+| Map of public models (18 of 30 from China-based labs against 2 of 15 unstarred from other labs), counts for 2026, base models, models before Opus 4.5 (0 of 53) | `python -m analysis.public_models` |
+| Models released after Opus 5 above all 126 earlier models (15 of 20 on Opus 4.8 and 5 of 20 on Opus 5, against 0 of 20) | `python -m analysis.public_models` |
+| Choice of reference models, other choices in the test, a null distribution with heavier tails (17 of 30 against 0 of 29) | `python -m analysis.controls` |
 | Comparison with Rawat et al., ATLAS, SCOUT and the classifiers, AUROC | `python -m analysis.detectors` |
 | Which characters carry the weight, style markers | `python -m analysis.what_the_test_reads` |
 | Trend over release dates, results weaker than the main ones | `python -m analysis.trend` |
+
+Two results are stored as they came out of the full run, because their inputs are too large for the repository:
+
+- `data/scores/repeats.csv` and `repeats_by_weight_seed.csv` for character weights from the students of seeds 2 to 5. For seed 1 the tests recompute the p-values from the losses.
+- `data/what_the_test_reads/`, which `analysis.tool_call_parts` makes from the bits of every character.
 
 ## 2 and 3. From the public runs
 
@@ -40,7 +45,7 @@ The paper trained 184 students: 65 on Qwen3.5-9B, 65 with half the tokens, and 5
 python -m toolmarks.runs runs
 ```
 
-**Choose the training runs.** One call splits the tasks into training and held-out tasks and chooses the training runs for five training seeds. The students of seed 1 set the character weights, which say how much each character of a tool call counts for each teacher. The students of seed 2 select the teachers that the test uses, and seeds 3 to 5 are the held-out students.
+**Choose the training runs.** One call splits the tasks into training and held-out tasks and chooses the training runs for five training seeds. The students of seed 1 set the character weights, which say how much each character of a tool call counts for each teacher. The students of seed 2 are the calibration students, which check that each teacher can be used, and seeds 3 to 5 are the held-out students.
 
 ```
 BASE=Qwen/Qwen3.5-9B
@@ -71,7 +76,7 @@ python -m toolmarks.read --backend vllm --model LiquidAI/LFM2-700M --rows rows/h
 
 The vLLM settings are for GPUs with 96 GB. On one with 24 GB, add `--vllm-options '{"gpu_memory_utilization": 0.5, "max_num_batched_tokens": 2048}'`. LFM2-700M then takes 2 minutes and 16 GB.
 
-**Run the test.** With the character weights and reference scores of this repository it needs only the suspect:
+**Run the test.** With the character weights and reference losses of this repository it needs only the suspect:
 
 ```
 python -m toolmarks.identify bits/suspects/my-model.npz
@@ -84,7 +89,11 @@ python -m toolmarks.identify --students bits/students --references bits/referenc
     bits/suspects/my-model.npz
 ```
 
-It prints the score for each company with its p-value, the company if one is identified, and the score for each teacher. For a model of the paper, compare the scores by teacher with the row of that model in `data/public_models.csv` or, with reads `final` and weight seed 1, in `data/scores/weighted_scores.csv`.
+It prints v, t and p for each company, the company if one is identified, and the score for each teacher. For a model of the paper, compare the scores by teacher with the stored ones:
+
+```
+python -c "from toolmarks import stored; print(stored.scores('GLM-5.3'))"
+```
 
 **Which characters carry the weight.** This needs the students of all seeds.
 
@@ -132,4 +141,4 @@ To try the whole path on one GPU with 24 GB, set `BASE=LiquidAI/LFM2-700M` for `
 
 On the public runs of December 2026, `toolmarks.training_sets` prints 38 training and 39 held-out tasks, and the five seeds use task orders 11, 1019, 2017, 3012 and 4007 with 23, 27, 25, 26 and 29 steps. Other numbers mean that the public files have changed.
 
-Rounding in the optimizer is random, so a student that you train again is a different student. The paper repeats the test over all pairs of training seeds and identifies 11 to 13 of 13 students each time.
+Rounding in the optimizer is random, so a student that you train again is a different student. The paper repeats the test over all 20 pairs of training seeds and identifies 13 of 13 students each time.

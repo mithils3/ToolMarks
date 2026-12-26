@@ -2,7 +2,9 @@
 
     python -m toolmarks.identify bits/suspects/my-model.npz
 
-uses the character weights and the scores of the reference models that come with this repository. To use students and
+uses the character weights and the losses of the reference models that come with this repository. For each teacher T the
+score is s_T = ln(B_T / L_T) minus its mean over the ten teachers, v is the mean of the standardized scores over the
+teachers of a company, and p comes from the predictive t test against the reference models. To use students and
 reference models that you read yourself:
 
     python -m toolmarks.identify --students bits/students --references bits/references --runs runs --split sets/split.json \\
@@ -36,10 +38,21 @@ def company_tests(own, references):
     """
     out = {}
     for company, teachers in stored.SELECTED.items():
-        null = [significance.company_statistic(references[m], teachers) for m in stored.references(company) if m in references]
-        value = significance.company_statistic(own, teachers)
-        out[company] = (value, *significance.predictive_t(value, null), len(null))
+        models = [references[m] for m in stored.references(company) if m in references]
+        out[company] = (*significance.CompanyNull(models, teachers).test(own), len(models))
     return out
+
+
+def report(name, by_teacher, references):
+    """The lines that the command prints for one suspect."""
+    tests = company_tests(by_teacher, {m: s for m, s in references.items() if m != name})
+    found = significance.identify({company: test[2] for company, test in tests.items()})
+    lines = [f"{name}: {found or 'no company'}"]
+    for company, (value, t, p, n) in tests.items():
+        lines.append(f"  {company:10} v {value:+.2f}  t {t:6.2f}  p {p:.2e}  ({n} reference models)")
+    ranked = sorted(by_teacher.items(), key=lambda x: -x[1])
+    lines.append("  score by teacher: " + ", ".join(f"{t} {s:+.3f}" for t, s in ranked))
+    return "\n".join(lines)
 
 
 def main():
@@ -71,13 +84,7 @@ def main():
     else:
         references = {m: stored.scores(m) for company in stored.COMPANIES for m in stored.references(company)}
     for path in args.suspects:
-        by_teacher = scores(path)
-        tests = company_tests(by_teacher, {m: s for m, s in references.items() if m != path.stem})
-        found = significance.identify({company: test[2] for company, test in tests.items()})
-        print(f"{path.stem}: {found or 'no company'}")
-        for company, (value, t, p, n) in tests.items():
-            print(f"  {company:10} score {value:+.3f}  t {t:6.2f}  p {p:.2e}  ({n} reference models)")
-        print("  by teacher:", ", ".join(f"{t} {s:+.3f}" for t, s in sorted(by_teacher.items(), key=lambda x: -x[1])))
+        print(report(path.stem, scores(path), references))
 
 
 if __name__ == "__main__":

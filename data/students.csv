@@ -1,0 +1,172 @@
+model,group,base_model,run_set,teacher,seed
+claude-fable-5-s3,held-out,Qwen3.5-9B,claude-fable-5,Fable 5,3
+claude-opus-4-5-s3,held-out,Qwen3.5-9B,claude-opus-4-5,Opus 4.5,3
+claude-opus-4-6-s3,held-out,Qwen3.5-9B,claude-opus-4-6,Opus 4.6,3
+claude-opus-4-7-aug-s3,held-out,Qwen3.5-9B,claude-opus-4-7-aug,Opus 4.7,3
+claude-opus-4-7-may-s3,held-out,Qwen3.5-9B,claude-opus-4-7-may,Opus 4.7,3
+claude-opus-4-8-s3,held-out,Qwen3.5-9B,claude-opus-4-8,Opus 4.8,3
+claude-opus-5-s3,held-out,Qwen3.5-9B,claude-opus-5,Opus 5,3
+gpt-5.2-high-s3,held-out,Qwen3.5-9B,gpt-5.2-high,GPT-5.2,3
+gpt-5.2-none-s3,held-out,Qwen3.5-9B,gpt-5.2-none,GPT-5.2,3
+gpt-5.4-s3,held-out,Qwen3.5-9B,gpt-5.4,GPT-5.4,3
+gpt-5.5-aug-s3,held-out,Qwen3.5-9B,gpt-5.5-aug,GPT-5.5,3
+gpt-5.5-may-s3,held-out,Qwen3.5-9B,gpt-5.5-may,GPT-5.5,3
+gpt-5.6-sol-s3,held-out,Qwen3.5-9B,gpt-5.6-sol,GPT-5.6 Sol,3
+claude-fable-5-s4,held-out,Qwen3.5-9B,claude-fable-5,Fable 5,4
+claude-opus-4-5-s4,held-out,Qwen3.5-9B,claude-opus-4-5,Opus 4.5,4
+claude-opus-4-6-s4,held-out,Qwen3.5-9B,claude-opus-4-6,Opus 4.6,4
+claude-opus-4-7-aug-s4,held-out,Qwen3.5-9B,claude-opus-4-7-aug,Opus 4.7,4
+claude-opus-4-7-may-s4,held-out,Qwen3.5-9B,claude-opus-4-7-may,Opus 4.7,4
+claude-opus-4-8-s4,held-out,Qwen3.5-9B,claude-opus-4-8,Opus 4.8,4
+claude-opus-5-s4,held-out,Qwen3.5-9B,claude-opus-5,Opus 5,4
+gpt-5.2-high-s4,held-out,Qwen3.5-9B,gpt-5.2-high,GPT-5.2,4
+gpt-5.2-none-s4,held-out,Qwen3.5-9B,gpt-5.2-none,GPT-5.2,4
+gpt-5.4-s4,held-out,Qwen3.5-9B,gpt-5.4,GPT-5.4,4
+gpt-5.5-aug-s4,held-out,Qwen3.5-9B,gpt-5.5-aug,GPT-5.5,4
+gpt-5.5-may-s4,held-out,Qwen3.5-9B,gpt-5.5-may,GPT-5.5,4
+gpt-5.6-sol-s4,held-out,Qwen3.5-9B,gpt-5.6-sol,GPT-5.6 Sol,4
+claude-fable-5-s5,held-out,Qwen3.5-9B,claude-fable-5,Fable 5,5
+claude-opus-4-5-s5,held-out,Qwen3.5-9B,claude-opus-4-5,Opus 4.5,5
+claude-opus-4-6-s5,held-out,Qwen3.5-9B,claude-opus-4-6,Opus 4.6,5
+claude-opus-4-7-aug-s5,held-out,Qwen3.5-9B,claude-opus-4-7-aug,Opus 4.7,5
+claude-opus-4-7-may-s5,held-out,Qwen3.5-9B,claude-opus-4-7-may,Opus 4.7,5
+claude-opus-4-8-s5,held-out,Qwen3.5-9B,claude-opus-4-8,Opus 4.8,5
+claude-opus-5-s5,held-out,Qwen3.5-9B,claude-opus-5,Opus 5,5
+gpt-5.2-high-s5,held-out,Qwen3.5-9B,gpt-5.2-high,GPT-5.2,5
+gpt-5.2-none-s5,held-out,Qwen3.5-9B,gpt-5.2-none,GPT-5.2,5
+gpt-5.4-s5,held-out,Qwen3.5-9B,gpt-5.4,GPT-5.4,5
+gpt-5.5-aug-s5,held-out,Qwen3.5-9B,gpt-5.5-aug,GPT-5.5,5
+gpt-5.5-may-s5,held-out,Qwen3.5-9B,gpt-5.5-may,GPT-5.5,5
+gpt-5.6-sol-s5,held-out,Qwen3.5-9B,gpt-5.6-sol,GPT-5.6 Sol,5
+claude-fable-5-s2,calibration,Qwen3.5-9B,claude-fable-5,Fable 5,2
+claude-opus-4-5-s2,calibration,Qwen3.5-9B,claude-opus-4-5,Opus 4.5,2
+claude-opus-4-6-s2,calibration,Qwen3.5-9B,claude-opus-4-6,Opus 4.6,2
+claude-opus-4-7-aug-s2,calibration,Qwen3.5-9B,claude-opus-4-7-aug,Opus 4.7,2
+claude-opus-4-7-may-s2,calibration,Qwen3.5-9B,claude-opus-4-7-may,Opus 4.7,2
+claude-opus-4-8-s2,calibration,Qwen3.5-9B,claude-opus-4-8,Opus 4.8,2
+claude-opus-5-s2,calibration,Qwen3.5-9B,claude-opus-5,Opus 5,2
+gpt-5.2-high-s2,calibration,Qwen3.5-9B,gpt-5.2-high,GPT-5.2,2
+gpt-5.2-none-s2,calibration,Qwen3.5-9B,gpt-5.2-none,GPT-5.2,2
+gpt-5.4-s2,calibration,Qwen3.5-9B,gpt-5.4,GPT-5.4,2
+gpt-5.5-aug-s2,calibration,Qwen3.5-9B,gpt-5.5-aug,GPT-5.5,2
+gpt-5.5-may-s2,calibration,Qwen3.5-9B,gpt-5.5-may,GPT-5.5,2
+gpt-5.6-sol-s2,calibration,Qwen3.5-9B,gpt-5.6-sol,GPT-5.6 Sol,2
+claude-fable-5-s1-half-tokens,half the tokens,Qwen3.5-9B,claude-fable-5,Fable 5,1
+claude-opus-4-5-s1-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-5,Opus 4.5,1
+claude-opus-4-6-s1-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-6,Opus 4.6,1
+claude-opus-4-7-aug-s1-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-7-aug,Opus 4.7,1
+claude-opus-4-7-may-s1-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-7-may,Opus 4.7,1
+claude-opus-4-8-s1-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-8,Opus 4.8,1
+claude-opus-5-s1-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-5,Opus 5,1
+gpt-5.2-high-s1-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.2-high,GPT-5.2,1
+gpt-5.2-none-s1-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.2-none,GPT-5.2,1
+gpt-5.4-s1-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.4,GPT-5.4,1
+gpt-5.5-aug-s1-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.5-aug,GPT-5.5,1
+gpt-5.5-may-s1-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.5-may,GPT-5.5,1
+gpt-5.6-sol-s1-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.6-sol,GPT-5.6 Sol,1
+claude-fable-5-s2-half-tokens,half the tokens,Qwen3.5-9B,claude-fable-5,Fable 5,2
+claude-opus-4-5-s2-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-5,Opus 4.5,2
+claude-opus-4-6-s2-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-6,Opus 4.6,2
+claude-opus-4-7-aug-s2-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-7-aug,Opus 4.7,2
+claude-opus-4-7-may-s2-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-7-may,Opus 4.7,2
+claude-opus-4-8-s2-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-8,Opus 4.8,2
+claude-opus-5-s2-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-5,Opus 5,2
+gpt-5.2-high-s2-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.2-high,GPT-5.2,2
+gpt-5.2-none-s2-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.2-none,GPT-5.2,2
+gpt-5.4-s2-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.4,GPT-5.4,2
+gpt-5.5-aug-s2-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.5-aug,GPT-5.5,2
+gpt-5.5-may-s2-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.5-may,GPT-5.5,2
+gpt-5.6-sol-s2-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.6-sol,GPT-5.6 Sol,2
+claude-fable-5-s3-half-tokens,half the tokens,Qwen3.5-9B,claude-fable-5,Fable 5,3
+claude-opus-4-5-s3-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-5,Opus 4.5,3
+claude-opus-4-6-s3-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-6,Opus 4.6,3
+claude-opus-4-7-aug-s3-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-7-aug,Opus 4.7,3
+claude-opus-4-7-may-s3-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-7-may,Opus 4.7,3
+claude-opus-4-8-s3-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-8,Opus 4.8,3
+claude-opus-5-s3-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-5,Opus 5,3
+gpt-5.2-high-s3-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.2-high,GPT-5.2,3
+gpt-5.2-none-s3-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.2-none,GPT-5.2,3
+gpt-5.4-s3-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.4,GPT-5.4,3
+gpt-5.5-aug-s3-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.5-aug,GPT-5.5,3
+gpt-5.5-may-s3-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.5-may,GPT-5.5,3
+gpt-5.6-sol-s3-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.6-sol,GPT-5.6 Sol,3
+claude-fable-5-s4-half-tokens,half the tokens,Qwen3.5-9B,claude-fable-5,Fable 5,4
+claude-opus-4-5-s4-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-5,Opus 4.5,4
+claude-opus-4-6-s4-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-6,Opus 4.6,4
+claude-opus-4-7-aug-s4-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-7-aug,Opus 4.7,4
+claude-opus-4-7-may-s4-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-7-may,Opus 4.7,4
+claude-opus-4-8-s4-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-8,Opus 4.8,4
+claude-opus-5-s4-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-5,Opus 5,4
+gpt-5.2-high-s4-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.2-high,GPT-5.2,4
+gpt-5.2-none-s4-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.2-none,GPT-5.2,4
+gpt-5.4-s4-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.4,GPT-5.4,4
+gpt-5.5-aug-s4-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.5-aug,GPT-5.5,4
+gpt-5.5-may-s4-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.5-may,GPT-5.5,4
+gpt-5.6-sol-s4-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.6-sol,GPT-5.6 Sol,4
+claude-fable-5-s5-half-tokens,half the tokens,Qwen3.5-9B,claude-fable-5,Fable 5,5
+claude-opus-4-5-s5-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-5,Opus 4.5,5
+claude-opus-4-6-s5-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-6,Opus 4.6,5
+claude-opus-4-7-aug-s5-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-7-aug,Opus 4.7,5
+claude-opus-4-7-may-s5-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-7-may,Opus 4.7,5
+claude-opus-4-8-s5-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-4-8,Opus 4.8,5
+claude-opus-5-s5-half-tokens,half the tokens,Qwen3.5-9B,claude-opus-5,Opus 5,5
+gpt-5.2-high-s5-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.2-high,GPT-5.2,5
+gpt-5.2-none-s5-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.2-none,GPT-5.2,5
+gpt-5.4-s5-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.4,GPT-5.4,5
+gpt-5.5-aug-s5-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.5-aug,GPT-5.5,5
+gpt-5.5-may-s5-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.5-may,GPT-5.5,5
+gpt-5.6-sol-s5-half-tokens,half the tokens,Qwen3.5-9B,gpt-5.6-sol,GPT-5.6 Sol,5
+claude-fable-5-s1-granite-4.2-8b,other base,Granite-4.2-8B,claude-fable-5,Fable 5,1
+claude-opus-4-5-s1-granite-4.2-8b,other base,Granite-4.2-8B,claude-opus-4-5,Opus 4.5,1
+claude-opus-4-6-s1-granite-4.2-8b,other base,Granite-4.2-8B,claude-opus-4-6,Opus 4.6,1
+claude-opus-4-7-aug-s1-granite-4.2-8b,other base,Granite-4.2-8B,claude-opus-4-7-aug,Opus 4.7,1
+claude-opus-4-7-may-s1-granite-4.2-8b,other base,Granite-4.2-8B,claude-opus-4-7-may,Opus 4.7,1
+claude-opus-4-8-s1-granite-4.2-8b,other base,Granite-4.2-8B,claude-opus-4-8,Opus 4.8,1
+claude-opus-5-s1-granite-4.2-8b,other base,Granite-4.2-8B,claude-opus-5,Opus 5,1
+gpt-5.2-high-s1-granite-4.2-8b,other base,Granite-4.2-8B,gpt-5.2-high,GPT-5.2,1
+gpt-5.2-none-s1-granite-4.2-8b,other base,Granite-4.2-8B,gpt-5.2-none,GPT-5.2,1
+gpt-5.4-s1-granite-4.2-8b,other base,Granite-4.2-8B,gpt-5.4,GPT-5.4,1
+gpt-5.5-aug-s1-granite-4.2-8b,other base,Granite-4.2-8B,gpt-5.5-aug,GPT-5.5,1
+gpt-5.5-may-s1-granite-4.2-8b,other base,Granite-4.2-8B,gpt-5.5-may,GPT-5.5,1
+gpt-5.6-sol-s1-granite-4.2-8b,other base,Granite-4.2-8B,gpt-5.6-sol,GPT-5.6 Sol,1
+claude-fable-5-s2-granite-4.2-8b,other base,Granite-4.2-8B,claude-fable-5,Fable 5,2
+claude-opus-4-5-s2-granite-4.2-8b,other base,Granite-4.2-8B,claude-opus-4-5,Opus 4.5,2
+claude-opus-4-6-s2-granite-4.2-8b,other base,Granite-4.2-8B,claude-opus-4-6,Opus 4.6,2
+claude-opus-4-7-aug-s2-granite-4.2-8b,other base,Granite-4.2-8B,claude-opus-4-7-aug,Opus 4.7,2
+claude-opus-4-7-may-s2-granite-4.2-8b,other base,Granite-4.2-8B,claude-opus-4-7-may,Opus 4.7,2
+claude-opus-4-8-s2-granite-4.2-8b,other base,Granite-4.2-8B,claude-opus-4-8,Opus 4.8,2
+claude-opus-5-s2-granite-4.2-8b,other base,Granite-4.2-8B,claude-opus-5,Opus 5,2
+gpt-5.2-high-s2-granite-4.2-8b,other base,Granite-4.2-8B,gpt-5.2-high,GPT-5.2,2
+gpt-5.2-none-s2-granite-4.2-8b,other base,Granite-4.2-8B,gpt-5.2-none,GPT-5.2,2
+gpt-5.4-s2-granite-4.2-8b,other base,Granite-4.2-8B,gpt-5.4,GPT-5.4,2
+gpt-5.5-aug-s2-granite-4.2-8b,other base,Granite-4.2-8B,gpt-5.5-aug,GPT-5.5,2
+gpt-5.5-may-s2-granite-4.2-8b,other base,Granite-4.2-8B,gpt-5.5-may,GPT-5.5,2
+gpt-5.6-sol-s2-granite-4.2-8b,other base,Granite-4.2-8B,gpt-5.6-sol,GPT-5.6 Sol,2
+claude-fable-5-s1-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,claude-fable-5,Fable 5,1
+claude-opus-4-5-s1-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,claude-opus-4-5,Opus 4.5,1
+claude-opus-4-6-s1-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,claude-opus-4-6,Opus 4.6,1
+claude-opus-4-7-aug-s1-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,claude-opus-4-7-aug,Opus 4.7,1
+claude-opus-4-7-may-s1-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,claude-opus-4-7-may,Opus 4.7,1
+claude-opus-4-8-s1-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,claude-opus-4-8,Opus 4.8,1
+claude-opus-5-s1-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,claude-opus-5,Opus 5,1
+gpt-5.2-high-s1-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,gpt-5.2-high,GPT-5.2,1
+gpt-5.2-none-s1-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,gpt-5.2-none,GPT-5.2,1
+gpt-5.4-s1-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,gpt-5.4,GPT-5.4,1
+gpt-5.5-aug-s1-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,gpt-5.5-aug,GPT-5.5,1
+gpt-5.5-may-s1-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,gpt-5.5-may,GPT-5.5,1
+gpt-5.6-sol-s1-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,gpt-5.6-sol,GPT-5.6 Sol,1
+claude-fable-5-s2-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,claude-fable-5,Fable 5,2
+claude-opus-4-5-s2-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,claude-opus-4-5,Opus 4.5,2
+claude-opus-4-6-s2-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,claude-opus-4-6,Opus 4.6,2
+claude-opus-4-7-aug-s2-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,claude-opus-4-7-aug,Opus 4.7,2
+claude-opus-4-7-may-s2-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,claude-opus-4-7-may,Opus 4.7,2
+claude-opus-4-8-s2-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,claude-opus-4-8,Opus 4.8,2
+claude-opus-5-s2-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,claude-opus-5,Opus 5,2
+gpt-5.2-high-s2-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,gpt-5.2-high,GPT-5.2,2
+gpt-5.2-none-s2-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,gpt-5.2-none,GPT-5.2,2
+gpt-5.4-s2-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,gpt-5.4,GPT-5.4,2
+gpt-5.5-aug-s2-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,gpt-5.5-aug,GPT-5.5,2
+gpt-5.5-may-s2-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,gpt-5.5-may,GPT-5.5,2
+gpt-5.6-sol-s2-nemotron-3-nano-4b,other base,Nemotron-3-Nano-4B,gpt-5.6-sol,GPT-5.6 Sol,2
+claude-opus-5-s2-qwen3.5-27b,other base,Qwen3.5-27B,claude-opus-5,Opus 5,2
+gpt-5.6-sol-s2-qwen3.5-27b,other base,Qwen3.5-27B,gpt-5.6-sol,GPT-5.6 Sol,2
