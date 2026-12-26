@@ -1,0 +1,33 @@
+[project]
+name = "toolmarks"
+version = "1.0.0"
+description = "Code of the paper Tool Marks: Tracing Distilled Models Through Their Tool Calls"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "scipy>=1.11"]
+
+[project.optional-dependencies]
+models = ["torch>=2.6", "transformers>=5", "torchao>=0.14", "accelerate", "tiktoken", "xgrammar"]
+vllm = ["vllm>=0.30"]
+detectors = ["scikit-learn", "nltk==3.9.1"]
+figures = ["matplotlib"]
+test = ["pytest>=8"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["toolmarks*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 130
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B905"]

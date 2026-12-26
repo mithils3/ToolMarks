@@ -1,0 +1,16 @@
+{
+ "scored_characters": 2697350,
+ "calls": {
+  "claude search": 1911,
+  "claude shell": 1969,
+  "gpt search": 2581,
+  "gpt shell": 1614
+ },
+ "models": {
+  "reference": 19,
+  "claude_students": 12,
+  "gpt_students": 18,
+  "later_chinese": 20,
+  "later_other": 7
+ }
+}

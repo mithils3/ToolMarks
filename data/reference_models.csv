@@ -1,0 +1,21 @@
+model,developer,anthropic,openai,first_anthropic,first_openai
+EXAONE-4.0-1.2B,LG AI Research,yes,yes,no,no
+EXAONE-4.0-32B,LG AI Research,yes,yes,no,no
+EXAONE-4.0.1-32B,LG AI Research,yes,yes,yes,yes
+EXAONE-4.5-33B,LG AI Research,yes,yes,yes,yes
+LFM2-2.6B-Exp,Liquid AI,yes,yes,no,no
+LFM2-24B-A2B,Liquid AI,yes,yes,yes,yes
+LFM2-700M,Liquid AI,yes,yes,no,no
+LFM2.5-1.2B-Thinking,Liquid AI,yes,yes,no,no
+LFM2.5-2.6B,Liquid AI,yes,yes,no,no
+LFM2.5-24B-A2B,Liquid AI,yes,yes,no,no
+LFM3-1.7B,Liquid AI,yes,yes,no,no
+Llama-3.1-8B-Instruct,Meta,yes,yes,no,no
+Llama-3.2-1B-Instruct,Meta,yes,yes,no,no
+gemma-4-26B-A4B-it,Google,yes,yes,yes,yes
+gemma-4-31B-it,Google,yes,yes,yes,yes
+gemma-4-E4B-it,Google,yes,yes,no,no
+gpt-oss-120b,OpenAI,yes,no,yes,no
+gpt-oss-20b,OpenAI,yes,no,yes,no
+Mistral-Medium-3.5-128B,Mistral AI,yes,yes,yes,yes
+granite-4.0-h-small,IBM,no,no,yes,yes
